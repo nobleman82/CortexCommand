@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cortex Command Desktop</title>
+    <base href="/" />
+
+    <!-- Hier bindest du das CSS aus deiner Razor Class Library ein -->
+    <link href="_content/CortexCommand.RCL/css/app.css" rel="stylesheet" />
+    <link href="_content/CortexCommand.RCL/css/bootstrap-icons.css" rel="stylesheet"/>
+    <link href="CortexCommand.WPF.styles.css" rel="stylesheet" />
+</head>
+
+<body style="background-color: #0b0f1a;">
+
+    <div id="app">
+        <!-- Lade-Indikator, bis Blazor bereit ist -->
+        <div style="display:flex; justify-content:center; align-items:center; height:100vh; color:white; font-family:sans-serif;">
+            <p>Cortex Command Desktop wird gestartet...</p>
+        </div>
+    </div>
+
+    <div id="blazor-error-ui" style="display:none; color: red;">
+        Ein Fehler ist aufgetreten.
+        <a href="" class="reload">Neu laden</a>
+    </div>
+
+    <!-- Das entscheidende Skript f�r die WPF-Integration -->
+    <script src="_content/CortexCommand.RCL/js/three.min.js"></script>
+    <script src="_content/CortexCommand.RCL/js/OrbitControls.js"></script>
+    <script src="_content/CortexCommand.RCL/js/cnc-visualizer.js"></script>
+    <script src="_framework/blazor.webview.js"></script>
+
+
+
+</body>
+</html>

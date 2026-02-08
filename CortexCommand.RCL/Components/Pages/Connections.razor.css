@@ -1,0 +1,191 @@
+.connections-page {
+    padding: 10px;
+    animation: fadeIn 0.4s ease-out;
+}
+
+/* Header-Bereich */
+.page-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+    padding: 0 10px;
+}
+
+    .page-header h2 {
+        font-family: 'Orbitron', sans-serif;
+        font-size: 1.2rem;
+        letter-spacing: 1px;
+        margin: 0;
+        color: #f8fafc;
+    }
+
+.highlight {
+    color: #3b82f6;
+}
+
+/* Button "Neue Maschine" */
+.btn-add {
+    background: #3b82f6;
+    color: white;
+    border: none;
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.85rem;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+}
+
+    .btn-add:hover {
+        background: #2563eb;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(59, 130, 246, 0.4);
+    }
+
+/* Grid-Layout für die Karten */
+.machine-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 20px;
+}
+
+/* Die Maschinen-Karte */
+.machine-card {
+    background: rgba(30, 41, 59, 0.4);
+    border: 1px solid #1e293b;
+    border-radius: 12px;
+    padding: 20px;
+    backdrop-filter: blur(5px);
+    transition: border-color 0.3s, transform 0.3s;
+}
+
+    .machine-card:hover {
+        border-color: #3b82f6;
+        transform: translateY(-4px);
+        background: rgba(30, 41, 59, 0.6);
+    }
+
+/* Header innerhalb der Karte */
+.card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+    .card-header i {
+        font-size: 1.4rem;
+        color: #3b82f6;
+    }
+
+.inline-input.name {
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid transparent;
+    color: #f8fafc;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: bold;
+    font-size: 1rem;
+    width: 100%;
+    transition: border-color 0.2s;
+}
+
+    .inline-input.name:focus {
+        outline: none;
+        border-bottom: 1px solid #3b82f6;
+    }
+
+/* Status Punkt */
+.status-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+    .status-dot.online {
+        background: #10b981;
+        box-shadow: 0 0 8px #10b981;
+    }
+
+    .status-dot.offline {
+        background: #475569;
+    }
+
+/* Formular-Elemente */
+.input-row {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+    .input-group label {
+        font-size: 0.65rem;
+        text-transform: uppercase;
+        color: #64748b;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+    }
+
+    .input-group select, .input-group input {
+        background: #0f172a;
+        border: 1px solid #334155;
+        color: #e2e8f0;
+        padding: 8px 12px;
+        border-radius: 6px;
+        font-size: 0.9rem;
+    }
+
+        .input-group select:focus, .input-group input:focus {
+            outline: none;
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+        }
+
+/* Aktionen */
+.card-actions {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid #1e293b;
+    display: flex;
+    justify-content: flex-end;
+}
+
+.btn-delete {
+    background: transparent;
+    border: 1px solid #ef4444;
+    color: #ef4444;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+    .btn-delete:hover {
+        background: #ef4444;
+        color: white;
+    }
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

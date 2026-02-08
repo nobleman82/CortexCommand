@@ -1,0 +1,21 @@
+/* Globale Basis-Einstellungen */
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    background-color: #0b0f1a;
+    color: #f3f4f6;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow: hidden; /* Verhindert doppelte Scrollbars in WPF */
+}
+
+#app {
+    height: 100%;
+    width: 100%;
+}
+
+/* Verhindert Blazor-Standard-Fokus-Rahmen */
+*:focus {
+    outline: none;
+}

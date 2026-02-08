@@ -1,0 +1,358 @@
+@page "/cnc-control"
+@page "/cnc-control/{MachineId:guid}"
+@using Microsoft.JSInterop
+@implements IDisposable
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+@using CortexCommand.Core.Services
+@inject CortexGRBLService GrblService
+@inject DatabaseService<MachineConfig> DbService
+
+<div class="cnc-app-wrapper">
+    <header class="cnc-top-nav">
+        <div class="header-left">
+            @* Dynamische Anzeige des Maschinennamens *@
+            <h1>@ActiveMachine.Name <span class="machine-name">@ActiveMachine.MachineType</span></h1>
+            <div class="status-row">
+                <span class="status-label">IP:</span>
+                <span class="status-value">@ActiveMachine.IpAddress</span>
+                <span class="status-divider">|</span>
+                <span class="status-label">Status:</span>
+                <span class="status-value @(CurrentStatus.ToLower().Contains("alarm") ? "emergency" : (CurrentStatus.ToLower().Contains("idle") ? "idle" : "active"))">@CurrentStatus</span>
+            </div>
+        </div>
+        <div class="header-right">
+            <button class="btn-action-outline" @onclick='() => SendManualCommand("$X")'>Unlock</button>
+            <button class="btn-emergency" @onclick="EmergencyStop">NOT-AUS</button>
+
+            <button class="btn-settings" @onclick='() => Nav.NavigateTo("/grbl-settings")' title="GRBL Einstellungen">
+                <i class="bi bi-gear-fill"></i>
+            </button>
+        </div>
+    </header>
+
+    <div class="cnc-main-layout">
+        @* --- LINKE SPALTE (DRO & DATEI) --- *@
+        <aside class="side-col">
+            <div class="glass-panel dro-card">
+                <div class="panel-header">WORKING COORDINATES (WPOS)</div>
+                <div class="dro-grid">
+                    <div class="dro-row">
+                        <span class="axis-label">X</span>
+                        <span class="axis-value">@XPos.ToString("F3")</span>
+                        <button class="btn-zero" @onclick='() => ZeroAxis("X")'>Zero X</button>
+                    </div>
+                    <div class="dro-row">
+                        <span class="axis-label">Y</span>
+                        <span class="axis-value">@YPos.ToString("F3")</span>
+                        <button class="btn-zero" @onclick='() => ZeroAxis("Y")'>Zero Y</button>
+                    </div>
+                    <div class="dro-row">
+                        <span class="axis-label">Z</span>
+                        <span class="axis-value">@ZPos.ToString("F3")</span>
+                        <button class="btn-zero" @onclick='() => ZeroAxis("Z")'>Zero Z</button>
+                    </div>
+                </div>
+                <div class="homing-actions">
+                    <button class="btn-home" @onclick='() => SendManualCommand("$H")'>Homing X-Y</button>
+                    <button class="btn-probe" @onclick='() => SendManualCommand("G38.2 Z-10 F100")'>Z-Probe</button>
+                </div>
+            </div>
+
+            <div class="glass-panel dro-card">
+                <div class="panel-header">G-CODE DATEIEN</div>
+                <div class="file-list">
+                    <div class="file-item active"><span>@LoadedFileName</span></div>
+                </div>
+                <InputFile OnChange="HandleFileSelected" class="custom-file-input" id="fileInput" hidden />
+                <button class="btn-upload" style="width:100%;" onclick="document.getElementById('fileInput').click()">Datei auswählen</button>
+            </div>
+
+            <div class="glass-panel dro-card">
+                <div class="panel-header">MANUAL OVERRIDES</div>
+                <div class="slider-group">
+                    <div class="slider-label"><span>Spindel</span> <span>12.500 RPM</span></div>
+                    <input type="range" class="cnc-range orange" />
+                </div>
+                <div class="slider-group">
+                    <div class="slider-label"><span>Vorschub (Feed)</span> <span>100%</span></div>
+                    <input type="range" class="cnc-range blue" />
+                </div>
+            </div>
+        </aside>
+
+        @* --- MITTLERE SPALTE (VISUALIZER) --- *@
+        <section class="center-col">
+            <div class="glass-panel visualizer-card-top" style="display: flex; flex-direction: column; height: 750px;">
+                <div class="visualizer-header">G-CODE VISUALISIERUNG & ABTRAG</div>
+                <div id="threejs-container" style="width: 100%; flex-grow: 1; min-height: 300px; background: #020617; border-radius: 8px; margin-top: 10px;">
+                </div>
+            </div>
+            <div class="glass-panel progress-card">
+                <div class="flex-between">
+                    <label>Job Fortschritt</label>
+                    <span class="percent">@Progress%</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div class="progress-bar-fill" style="width: @Progress%"></div>
+                </div>
+                <div class="gcode-preview">
+                    <div class="g-line active">G-Code geladen: @LoadedFileName</div>
+                </div>
+            </div>
+        </section>
+
+        @* --- RECHTE SPALTE (STEUERUNG & LIMITS) --- *@
+        <aside class="side-col">
+            <div class="glass-panel dro-card">
+                <h3 class="panel-title">JOGGING</h3>
+                <div class="jog-cross">
+                    <div class="jog-row"><button class="jog-btn" @onclick='() => Jog("Y", 1)'>Y+</button></div>
+                    <div class="jog-row">
+                        <button class="jog-btn" @onclick='() => Jog("X", -1)'>X-</button>
+                        <button class="jog-btn home-btn" @onclick='() => SendManualCommand("G28")'>⌂</button>
+                        <button class="jog-btn" @onclick='() => Jog("X", 1)'>X+</button>
+                    </div>
+                    <div class="jog-row"><button class="jog-btn" @onclick='() => Jog("Y", -1)'>Y-</button></div>
+                </div>
+                <div class="jog-z-row">
+                    <button class="jog-btn-z" @onclick='() => Jog("Z", 1)'>Z+</button>
+                    <button class="jog-btn-z" @onclick='() => Jog("Z", -1)'>Z-</button>
+                </div>
+                <div class="step-grid">
+                    <button class="step-btn @(StepSize == 0.1 ? "active" : "")" @onclick="() => StepSize = 0.1">0.1</button>
+                    <button class="step-btn @(StepSize == 1.0 ? "active" : "")" @onclick="() => StepSize = 1.0">1.0</button>
+                    <button class="step-btn @(StepSize == 10 ? "active" : "")" @onclick="() => StepSize = 10">10</button>
+                </div>
+
+                <div class="limit-switch-panel">
+                    <div class="panel-header-sm">LIMITS / PINS</div>
+                    <div class="limit-grid">
+                        <div class="limit-led @(LimitX ? "active" : "")">X</div>
+                        <div class="limit-led @(LimitY ? "active" : "")">Y</div>
+                        <div class="limit-led @(LimitZ ? "active" : "")">Z</div>
+                        <div class="limit-led probe @(LimitProbe ? "active" : "")">PROBE</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel dro-card">
+                <div class="panel-header">SIMULATIONS-SETUP</div>
+                <div class="input-unit">
+                    <label>Material (X x Y x Z)</label>
+                    <div class="flex-row" style="display: flex; gap: 5px;">
+                        <input type="number" @bind="MatX" class="cnc-input-sm" />
+                        <input type="number" @bind="MatY" class="cnc-input-sm" />
+                        <input type="number" @bind="MatZ" class="cnc-input-sm" />
+                    </div>
+                    <button class="btn-action-outline" style="width:100%; margin-top:5px;" @onclick="ApplySettings">Anwenden</button>
+                </div>
+
+                <div class="slider-group" style="margin-top:15px;">
+                    <div class="slider-label"><span>Sim-Speed</span> <span>@(SimSpeed)x</span></div>
+                    <input type="range" min="1" max="20" @bind="SimSpeed" @oninput="UpdateSpeed" class="cnc-range cyan" />
+                </div>
+
+                <button class="btn-start" style="width:100%; background:#0ea5e9; margin-top:10px;" @onclick="StartSimulation">
+                    ▶ Simulation starten
+                </button>
+                <button class="btn-zero" style="width:100%; background: #475569; margin-top:5px;" @onclick="ResetSim">
+                    🔄 Sim Reset
+                </button>
+            </div>
+
+            <div class="glass-panel dro-card">
+                <div class="panel-header">PROGRAMM-STEUERUNG</div>
+                <div class="input-unit">
+                    <label>Direktbefehl</label>
+                    <input type="text" @bind="ManualGCode" class="cnc-input-full" @onkeyup='e => { if (e.Key == "Enter") SendManualCommand(ManualGCode); }'>
+                </div>
+                <button class="btn-start" style="width:100%; background:#3b82f6; margin-top:10px;" @onclick='() => SendManualCommand(ManualGCode)'>
+                    Befehl Senden
+                </button>
+                <button class="btn-start" style="width:100%; background:#059669; margin-top:5px;">
+                    Echtes Programm Starten
+                </button>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<style>
+    .btn-settings {
+        background: transparent;
+        border: 1px solid #475569;
+        color: #94a3b8;
+        font-size: 1.4rem;
+        padding: 4px 12px;
+        border-radius: 8px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.3s ease;
+        margin-left: 10px;
+    }
+
+        .btn-settings:hover {
+            color: #3b82f6;
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.3);
+        }
+
+            .btn-settings:hover i {
+                transform: rotate(90deg);
+                transition: transform 0.4s ease;
+            }
+
+    .header-right {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+</style>
+
+@code {
+    [Parameter] public Guid? MachineId { get; set; }
+    private MachineConfig ActiveMachine { get; set; } = new();
+
+    private string CurrentStatus = "Warte auf Verbindung...";
+    private double XPos = 0, YPos = 0, ZPos = 0;
+    private double StepSize = 1.0;
+    private int Progress = 0;
+    private string LoadedFileName = "keine Datei geladen";
+    private string ManualGCode = "";
+    private double MatX = 150, MatY = 100, MatZ = 10;
+    private int SimSpeed = 1;
+
+    private bool isSimulating = false;
+    private bool LimitX = false;
+    private bool LimitY = false;
+    private bool LimitZ = false;
+    private bool LimitProbe = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var machines = await DbService.GetAllAsync();
+
+        if (MachineId.HasValue)
+        {
+            ActiveMachine = machines.FirstOrDefault(m => m.Id == MachineId.Value) ?? new() { Name = "Unbekannt" };
+        }
+        else
+        {
+            ActiveMachine = machines.FirstOrDefault(m => m.MachineType == "CNC") ?? new() { Name = "Keine CNC konfiguriert" };
+        }
+
+        GrblService.OnStatusUpdated += HandleGrblUpdate;
+
+        if (!string.IsNullOrEmpty(ActiveMachine.IpAddress))
+        {
+            // Verbindet nun mit der IP/Port aus der Datenbank
+            await GrblService.ConnectAsync(ActiveMachine.IpAddress, ActiveMachine.Port);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) { await InitializeVisualizerWithRetry(); }
+    }
+
+    private async void HandleGrblUpdate(GrblStatus status)
+    {
+        await InvokeAsync(async () =>
+        {
+            XPos = status.WPos.X;
+            YPos = status.WPos.Y;
+            ZPos = status.WPos.Z;
+            CurrentStatus = status.Raw;
+
+            LimitX = status.Limits.X;
+            LimitY = status.Limits.Y;
+            LimitZ = status.Limits.Z;
+            LimitProbe = status.Limits.Probe;
+
+            if (!isSimulating)
+            {
+                await JS.InvokeVoidAsync("updateToolPosition", XPos, YPos, ZPos);
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private async Task SendManualCommand(string cmd)
+    {
+        if (!string.IsNullOrWhiteSpace(cmd)) { await GrblService.SendCommandAsync(cmd); ManualGCode = ""; }
+    }
+
+    private async Task EmergencyStop() { await GrblService.SendCommandAsync("\x18"); CurrentStatus = "ALARM / STOP"; }
+
+    private async Task Jog(string axis, int direction)
+    {
+        if (isSimulating) isSimulating = false;
+        double delta = direction * StepSize;
+        string formattedDelta = delta.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+        await GrblService.SendCommandAsync($"$J=G91 {axis}{formattedDelta} F500");
+    }
+
+    private async Task ZeroAxis(string axis) => await GrblService.SendCommandAsync($"G10 L20 P1 {axis}0");
+
+    private async Task InitializeVisualizerWithRetry()
+    {
+        int maxRetries = 10;
+        for (int i = 0; i < maxRetries; i++)
+        {
+            try
+            {
+                var exists = await JS.InvokeAsync<bool>("eval", "typeof window.initCncVisualizer === 'function'");
+                if (exists) { await JS.InvokeVoidAsync("initCncVisualizer", "threejs-container"); return; }
+            }
+            catch { }
+            await Task.Delay(500);
+        }
+    }
+
+    private async Task HandleFileSelected(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        if (file != null)
+        {
+            LoadedFileName = file.Name;
+            using var stream = file.OpenReadStream(maxAllowedSize: 10 * 1024 * 1024);
+            using var reader = new StreamReader(stream);
+            var gcodeContent = await reader.ReadToEndAsync();
+            await JS.InvokeVoidAsync("renderGCode", gcodeContent);
+        }
+    }
+
+    private async Task StartSimulation()
+    {
+        isSimulating = true;
+        CurrentStatus = "VORSCHAU: Simulation aktiv";
+        await JS.InvokeVoidAsync("startSimulation");
+    }
+
+    private async Task ApplySettings() => await JS.InvokeVoidAsync("updateWorkpieceSettings", MatX, MatY, MatZ);
+
+    private async Task ResetSim()
+    {
+        isSimulating = false;
+        await JS.InvokeVoidAsync("resetSimulation");
+        await JS.InvokeVoidAsync("updateToolPosition", XPos, YPos, ZPos);
+        CurrentStatus = "BEREIT (Sim Reset)";
+    }
+
+    private async Task UpdateSpeed(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int s)) { SimSpeed = s; await JS.InvokeVoidAsync("setSimSpeed", s); }
+    }
+
+    public void Dispose()
+    {
+        GrblService.OnStatusUpdated -= HandleGrblUpdate;
+        // Feuer und vergessen: Dem Worker sagen, dass wir gehen
+        _ = GrblService.DisconnectAsync();
+    }
+}

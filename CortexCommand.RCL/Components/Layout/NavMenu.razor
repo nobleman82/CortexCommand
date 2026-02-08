@@ -1,0 +1,81 @@
+﻿@using CortexCommand.Core.Services
+@inject DatabaseService<MachineConfig> DbService
+@inject NavigationManager Nav
+
+<div class="sidebar-wrapper">
+    <div class="logo-area">
+        <span class="bi bi-cpu-fill pulse-icon"></span>
+    </div>
+
+    <nav class="nav flex-column icon-nav">
+        @* DASHBOARD *@
+        <div class="nav-item">
+            <NavLink class="nav-link" href="" Match="NavLinkMatch.All" title="Dashboard">
+                <i class="bi bi-speedometer2"></i>
+            </NavLink>
+        </div>
+
+        @* CNC STEUERUNG mit Multi-Maschinen-Indikator *@
+        <div class="nav-item machine-nav-group">
+            <NavLink class="nav-link" href="cnc-control" title="CNC Steuerung">
+                <i class="bi bi-controller"></i>
+            </NavLink>
+
+            @if (Machines.Any(m => m.MachineType == "CNC"))
+            {
+                <div class="mini-status-dots">
+                    @foreach (var cnc in Machines.Where(m => m.MachineType == "CNC"))
+                    {
+                        <div class="status-dot-link @(cnc.IsOnline ? "online" : "offline")"
+                             title="@cnc.Name (@cnc.IpAddress)"
+                             @onclick='() => Nav.NavigateTo($"/cnc-control/{cnc.Id}")'>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="nav-divider"></div>
+
+        @* VERWALTUNG *@
+        <div class="nav-item">
+            <NavLink class="nav-link" href="connections" title="Verbindungs-Manager">
+                <i class="bi bi-patch-plus"></i>
+            </NavLink>
+        </div>
+
+        <div class="nav-item">
+            <NavLink class="nav-link" href="setup/setup" title="Maschinen-Setup">
+                <i class="bi bi-hdd-network-fill"></i>
+            </NavLink>
+        </div>
+
+        <div class="nav-item">
+            <NavLink class="nav-link" href="grbl-settings" title="Parameter">
+                <i class="bi bi-sliders"></i>
+            </NavLink>
+        </div>
+    </nav>
+
+    <div class="sidebar-footer">
+        <div class="connection-dot active" title="Cortex Command System Online"></div>
+    </div>
+</div>
+
+
+
+@code {
+    private List<MachineConfig> Machines = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Initiales Laden der Maschinen für die Dots
+        Machines = await DbService.GetAllAsync();
+
+        // Optional: Hier könnte man einen Timer starten, der regelmäßig
+        // den Online-Status der IPs prüft (Ping/Health-Check)
+    }
+
+    // Falls sich die Maschinenliste im Verbindungs-Manager ändert,
+    // müsste hier ein Event-Handling rein, um die Sidebar zu refreshen.
+}

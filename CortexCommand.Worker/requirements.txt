@@ -1,0 +1,5 @@
+pip==22.0.4
+pyserial==3.5
+pyserial-asyncio==0.6
+setuptools==58.1.0
+websockets==16.0

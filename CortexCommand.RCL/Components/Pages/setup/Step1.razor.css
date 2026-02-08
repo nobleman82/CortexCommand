@@ -1,0 +1,114 @@
+/* Layout & Container */
+.setup-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background-color: #0b0f1a; /* Sicherstellung des dunklen Hintergrunds */
+}
+
+/* Stepper Design */
+.step-circle {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background-color: #1f2937;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.875rem;
+    font-weight: bold;
+    color: #9ca3af;
+    transition: all 0.3s ease;
+}
+
+    .step-circle.active {
+        background-color: #2563eb;
+        color: white;
+        box-shadow: 0 0 15px rgba(37, 99, 235, 0.4);
+    }
+
+.step-line {
+    flex-grow: 1;
+    height: 2px;
+    background-color: #1f2937;
+    align-self: center;
+    margin: 0 1rem;
+    margin-top: -1.2rem; /* Gleicht die Höhe zum Kreis aus */
+}
+
+/* Hardware Auswahl Grid */
+.hardware-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr); /* Genau 3 Spalten für Drucker, CNC, Laser */
+    gap: 1.5rem;
+    margin-top: 2rem;
+}
+
+/* Karten & Glassmorphism */
+.glass {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.setup-card {
+    padding: 2.5rem 1.5rem;
+    border-radius: 1.5rem;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    text-align: center;
+    border: 2px solid transparent;
+}
+
+    .setup-card:hover {
+        background: rgba(255, 255, 255, 0.06);
+        border-color: rgba(59, 130, 246, 0.5);
+        transform: translateY(-4px);
+    }
+
+/* Icon Container in den Karten */
+.icon-container {
+    width: 64px;
+    height: 64px;
+    border-radius: 1.25rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 1.5rem;
+}
+
+/* Allgemeine Buttons (Spezifisch für diese Komponente) */
+.btn-secondary {
+    background: transparent;
+    border: 1px solid #1f2937;
+    color: #9ca3af;
+    cursor: pointer;
+    padding: 0.6rem 1.2rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    transition: all 0.2s;
+}
+
+    .btn-secondary:hover {
+        color: white;
+        border-color: #3b82f6;
+        background: rgba(59, 130, 246, 0.05);
+    }
+
+/* Animationen */
+.fade-in {
+    animation: fadeIn 0.5s ease-out forwards;
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}

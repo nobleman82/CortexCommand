@@ -1,0 +1,119 @@
+/* Layout Fix: Verhindert, dass der Footer verschwindet */
+.setup-wrapper {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    width: 100%;
+    background-color: #0b0f1a;
+    overflow: hidden; /* Verhindert Scrollen des gesamten Fensters */
+}
+
+/* Scrollbarer Bereich für den Content */
+main {
+    flex: 1;
+    overflow-y: auto;
+    padding: 2rem; /* Äußerer Abstand für die gesamte Ansicht */
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.content-container {
+    width: 100%;
+    max-width: 56rem;
+    padding-bottom: 2rem; /* Abstand zum Footer hin */
+}
+
+/* Widgets / Glass Panels */
+.glass {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 1.5rem;
+    padding: 2rem !important; /* Erzeugt das Padding innerhalb der Widgets */
+    margin-bottom: 1.5rem;
+}
+
+/* Modus-Wahl Fix */
+.mode-selector {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 2rem;
+}
+
+    .mode-selector button {
+        flex: 1;
+        padding: 1.5rem !important; /* Padding für Text in den Buttons */
+        background: rgba(255, 255, 255, 0.02);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        border-radius: 1rem;
+        color: white;
+        cursor: pointer;
+        text-align: left;
+    }
+
+        .mode-selector button.active {
+            border-color: #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+        }
+
+/* Input Felder Styling & Spacing */
+.input-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem; /* Abstand zwischen den Feldern */
+    margin-top: 1rem;
+}
+
+.input-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.custom-input {
+    background: #090c14;
+    border: 1px solid #1f2937;
+    border-radius: 0.75rem;
+    padding: 0.85rem 1rem; /* Padding innerhalb der Textfelder */
+    color: white;
+    width: 100%;
+    box-sizing: border-box; /* WICHTIG: Padding wird nicht zur Breite addiert */
+}
+
+/* Footer Fix: Bleibt immer unten stehen */
+footer {
+    padding: 1.5rem 2rem;
+    border-top: 1px solid #1f2937;
+    display: flex;
+    justify-content: space-between;
+    background: #0b0f1a;
+    flex-shrink: 0; /* Verhindert das Zusammenquetschen des Footers */
+}
+
+/* Stepper Fix */
+.step-circle {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 50%;
+    background: #1f2937;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .step-circle.active {
+        background: #2563eb;
+    }
+
+.step-line {
+    flex: 1;
+    height: 2px;
+    background: #1f2937;
+    align-self: center;
+    margin: 0 1rem;
+}
+
+    .step-line.active {
+        background: #3b82f6;
+    }

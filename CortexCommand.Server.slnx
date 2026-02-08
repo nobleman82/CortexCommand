@@ -1,0 +1,16 @@
+<Solution>
+  <Folder Name="/Projektmappenelemente/">
+    <File Path=".gitignore" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+  </Folder>
+  <Project Path="CortexCommand.Core/CortexCommand.Core.csproj" />
+  <Project Path="CortexCommand.RCL/CortexCommand.RCL.csproj" Id="cf760684-4992-4d67-a2d8-6f009086f3cf" />
+  <Project Path="CortexCommand.Server/CortexCommand.Server.csproj" />
+  <Project Path="CortexCommand.Worker/CortexCommand.Worker.pyproj" Type="888888a0-9f3d-457c-b088-3a5042f75d52" Id="6a172be7-afb3-465e-bf8c-b408561b467c">
+    <Build Project="false" />
+  </Project>
+  <Project Path="CortexCommand.WPF/CortexCommand.WPF.csproj" />
+</Solution>

@@ -1,0 +1,108 @@
+@page "/setup/printer"
+@inject NavigationManager Nav
+
+<div class="setup-wrapper">
+    <nav style="display:flex; justify-content: space-between; padding: 1.5rem; border-bottom: 1px solid #1f2937;">
+        <div style="display:flex; align-items: center; gap: 0.75rem;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+            <h1 style="font-size: 1.25rem; font-weight: bold; margin: 0;">3D-Drucker Setup</h1>
+        </div>
+        <button class="btn-secondary" @onclick='() => Nav.NavigateTo("/setup/setup")'>Abbrechen</button>
+    </nav>
+
+    <main>
+        <div class="content-container">
+            @* Stepper *@
+            <div style="display: flex; justify-content: space-between; padding: 0 3rem; margin-bottom: 3rem;">
+                <div class="step-circle active">✓</div>
+                <div class="step-line active"></div>
+                <div class="step-circle active">2</div>
+                <div class="step-line"></div>
+                <div class="step-circle">3</div>
+                <div class="step-line"></div>
+                <div class="step-circle">4</div>
+            </div>
+
+            @* Modus-Wahl *@
+            <div style="display: flex; gap: 1rem; margin-bottom: 2rem;">
+                <button style="flex:1; text-align: left; padding: 1.5rem; border-radius: 1rem; cursor: pointer; border: 1px solid @(SetupMode == "existing" ? "#3b82f6" : "#1f2937"); background: @(SetupMode == "existing" ? "rgba(59, 130, 246, 0.1)" : "transparent");"
+                        @onclick='() => SetupMode = "existing"'>
+                    <h4 style="margin: 0; color: white;">Bestehender Drucker</h4>
+                    <p style="margin: 5px 0 0 0; font-size: 0.75rem; color: #9ca3af;">Elegoo, Voron, etc. mit Moonraker</p>
+                </button>
+                <button style="flex:1; text-align: left; padding: 1.5rem; border-radius: 1rem; cursor: pointer; border: 1px solid @(SetupMode == "new" ? "#3b82f6" : "#1f2937"); background: @(SetupMode == "new" ? "rgba(59, 130, 246, 0.1)" : "transparent");"
+                        @onclick='() => SetupMode = "new"'>
+                    <h4 style="margin: 0; color: white;">Neues Deployment</h4>
+                    <p style="margin: 5px 0 0 0; font-size: 0.75rem; color: #9ca3af;">Raspberry Pi Zero 2W flashen</p>
+                </button>
+            </div>
+
+            @if (SetupMode == "existing")
+            {
+                <div class="glass">
+                    <h3 style="margin: 0 0 1.5rem 0; color: #3b82f6;">1. Netzwerk & API</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <label style="font-size: 0.7rem; color: #6b7280; font-weight: bold; text-transform: uppercase;">Moonraker IP / Hostname</label>
+                            <input type="text" class="custom-input" placeholder="z.B. 192.168.178.50 oder voron.local" @bind="IpAddress" />
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <label style="font-size: 0.7rem; color: #6b7280; font-weight: bold; text-transform: uppercase;">Port (Standard 7125)</label>
+                            <input type="text" class="custom-input" placeholder="7125" @bind="Port" />
+                        </div>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="glass">
+                    <h3 style="margin: 0 0 1.5rem 0; color: #3b82f6;">Netzwerk-Konfiguration</h3>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <label style="font-size: 0.7rem; color: #6b7280; font-weight: bold; text-transform: uppercase;">WLAN SSID</label>
+                            <input type="text" class="custom-input" placeholder="Dein Netzwerkname" @bind="Ssid" />
+                        </div>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            <label style="font-size: 0.7rem; color: #6b7280; font-weight: bold; text-transform: uppercase;">WLAN Passwort</label>
+                            <input type="password" class="custom-input" placeholder="••••••••" @bind="WifiPassword" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="glass" style="border-left: 4px solid #f97316;">
+                    <h3 style="margin: 0;">Pi Zero 2W Installation</h3>
+                    <p style="color: #9ca3af; font-size: 0.85rem; margin-bottom: 2rem;">Wähle die Software-Basis für dein Deployment.</p>
+
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div class="glass @(InstallMethod == "Safe" ? "active-card" : "")" style="cursor: pointer; text-align: left; padding: 1.5rem;" @onclick='() => InstallMethod = "Safe"'>
+                            <h5 style="color: #10b981; margin: 0; font-size: 0.7rem; font-weight: bold;">EMPFEHLUNG</h5>
+                            <h4 style="margin: 10px 0;">Fertiges Image (.img)</h4>
+                            <p style="font-size: 0.75rem; color: #9ca3af; margin: 0;">Vorkonfiguriertes OS-Image. Moonraker, Klipper und Raspberry Kamera Service sind vorinstalliert</p>
+                        </div>
+                        <div class="glass @(InstallMethod == "Risk" ? "active-card" : "")" style="cursor: pointer; text-align: left; padding: 1.5rem;" @onclick='() => InstallMethod = "Risk"'>
+                            <h5 style="color: #ef4444; margin: 0; font-size: 0.7rem; font-weight: bold;">EXPERIMENTELL</h5>
+                            <h4 style="margin: 10px 0;">Frisches Raspberry OS</h4>
+                            <p style="font-size: 0.75rem; color: #9ca3af; margin: 0;">Installation auf aktuellem Debian. Risiko von Inkompatibilitäten bei Moonraker, Klipper und Treibern.</p>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </main>
+
+    <footer>
+        <button class="btn-secondary" @onclick='() => Nav.NavigateTo("/setup/setup")'>Zurück</button>
+        <button class="btn-primary" @onclick="HandleNextStep">Weiter</button>
+    </footer>
+</div>
+
+@code {
+    private string SetupMode = "existing";
+    private string InstallMethod = "Safe";
+    private string IpAddress = "";
+    private string Port = "7125";
+    private string Ssid = "";
+    private string WifiPassword = "";
+
+    private void HandleNextStep() => Nav.NavigateTo("/setup/services");
+}

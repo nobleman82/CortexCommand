@@ -1,0 +1,256 @@
+﻿@page "/"
+@using CortexCommand.Core.Services
+@inject DatabaseService<MachineConfig> DbService
+@inject CortexGRBLService GrblService
+@implements IDisposable
+
+<div class="dashboard-wrapper">
+    <div class="dashboard-header">
+        <h2><i class="bi bi-speedometer2"></i> MULTI-MACHINE <span class="highlight">DASHBOARD</span></h2>
+        <div class="system-clock">@DateTime.Now.ToString("HH:mm:ss")</div>
+    </div>
+
+    <div class="widget-grid">
+        @foreach (var machine in Machines)
+        {
+            <div class="machine-widget @(IsActive(machine) ? "active-border" : "")">
+                <div class="widget-header">
+                    <div class="machine-info">
+                        <span class="machine-name">@machine.Name</span>
+                        <span class="machine-type">@machine.MachineType</span>
+                    </div>
+                    <div class="status-badge @(machine.IsOnline ? "online" : "offline")">
+                        @(machine.IsOnline ? "LIVE" : "OFFLINE")
+                    </div>
+                </div>
+
+                <div class="widget-visual">
+                    @if (machine.MachineType == "CNC")
+                    {
+                        <div class="preview-placeholder">
+                            <i class="bi bi-box-seam"></i>
+                            <span>3D G-CODE VORSCHAU</span>
+                        </div>
+                    }
+                    else if (machine.MachineType == "Laser")
+                    {
+                        <div class="preview-placeholder camera">
+                            <i class="bi bi-camera-video"></i>
+                            <span>KAMERA STREAM</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="widget-footer">
+                    <div class="mini-dro">
+                        @if (IsActive(machine))
+                        {
+                            <div class="dro-item"><span>X</span> @CurrentStatus.WPos.X.ToString("F2")</div>
+                            <div class="dro-item"><span>Y</span> @CurrentStatus.WPos.Y.ToString("F2")</div>
+                            <div class="dro-item"><span>Z</span> @CurrentStatus.WPos.Z.ToString("F2")</div>
+                        }
+                        else
+                        {
+                            <div class="dro-item disabled">X --.---</div>
+                            <div class="dro-item disabled">Y --.---</div>
+                            <div class="dro-item disabled">Z --.---</div>
+                        }
+                    </div>
+
+                    <div class="widget-actions">
+                        <button class="btn-connect" @onclick="() => ConnectTo(machine)">
+                            <i class="bi bi-plug"></i> STEUERN
+                        </button>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .dashboard-wrapper {
+        padding: 25px;
+        background: #0f0f11;
+        min-height: 100vh;
+        color: white;
+    }
+
+    .dashboard-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+        border-bottom: 1px solid #333;
+        padding-bottom: 10px;
+    }
+
+    .highlight {
+        color: #00aaff;
+    }
+
+    /* Grid Layout */
+    .widget-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 25px;
+    }
+
+    /* Widget Styling */
+    .machine-widget {
+        background: #1a1a1e;
+        border-radius: 12px;
+        border: 1px solid #333;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+
+        .machine-widget:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+        }
+
+    .active-border {
+        border-color: #00aaff;
+        box-shadow: 0 0 15px rgba(0, 170, 255, 0.2);
+    }
+
+    .widget-header {
+        padding: 15px;
+        display: flex;
+        justify-content: space-between;
+        background: rgba(255,255,255,0.03);
+    }
+
+    .machine-name {
+        display: block;
+        font-weight: bold;
+        font-size: 1.1rem;
+    }
+
+    .machine-type {
+        font-size: 0.75rem;
+        color: #888;
+        text-transform: uppercase;
+    }
+
+    .status-badge {
+        padding: 4px 10px;
+        border-radius: 20px;
+        font-size: 0.7rem;
+        font-weight: bold;
+    }
+
+    .online {
+        background: rgba(0, 255, 100, 0.1);
+        color: #00ff64;
+        border: 1px solid #00ff64;
+    }
+
+    .offline {
+        background: rgba(255, 255, 255, 0.05);
+        color: #888;
+        border: 1px solid #444;
+    }
+
+    /* Visual Area */
+    .widget-visual {
+        height: 180px;
+        background: #000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        position: relative;
+    }
+
+    .preview-placeholder {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        color: #444;
+    }
+
+        .preview-placeholder i {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+
+        .preview-placeholder span {
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+        }
+
+    /* Footer & DRO */
+    .widget-footer {
+        padding: 15px;
+        background: rgba(0,0,0,0.2);
+    }
+
+    .mini-dro {
+        display: flex;
+        justify-content: space-around;
+        margin-bottom: 15px;
+        font-family: 'Courier New', monospace;
+    }
+
+    .dro-item span {
+        color: #00aaff;
+        margin-right: 5px;
+        font-weight: bold;
+    }
+
+    .dro-item.disabled {
+        color: #444;
+    }
+
+    .btn-connect {
+        width: 100%;
+        padding: 10px;
+        border: none;
+        border-radius: 6px;
+        background: #00aaff;
+        color: white;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+        .btn-connect:hover {
+            background: #0088cc;
+        }
+</style>
+
+@code {
+    private List<MachineConfig> Machines = new();
+    private GrblStatus CurrentStatus = new();
+    private string ActiveMachineIp = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        Machines = await DbService.GetAllAsync();
+        GrblService.OnStatusUpdated += HandleStatusUpdate;
+    }
+
+    private void HandleStatusUpdate(GrblStatus status)
+    {
+        InvokeAsync(() =>
+        {
+            CurrentStatus = status;
+            StateHasChanged();
+        });
+    }
+
+    private bool IsActive(MachineConfig m) => GrblService.IsConnected && m.IpAddress == ActiveMachineIp;
+
+    private async Task ConnectTo(MachineConfig m)
+    {
+        ActiveMachineIp = m.IpAddress;
+        await GrblService.ConnectAsync(m.IpAddress, m.Port);
+    }
+
+    public void Dispose()
+    {
+        GrblService.OnStatusUpdated -= HandleStatusUpdate;
+    }
+}

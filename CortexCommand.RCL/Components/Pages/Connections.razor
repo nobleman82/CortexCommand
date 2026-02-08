@@ -1,0 +1,152 @@
+@page "/connections"
+@using CortexCommand.Core.Services
+@inject DatabaseService<MachineConfig> DbService
+
+<div class="connections-page">
+    <div class="page-header">
+        <h2><i class="bi bi-link-45deg"></i> VERBINDUNGS <span class="highlight">MANAGER</span></h2>
+        <button class="btn-add" @onclick="CreateNewMachine">
+            <i class="bi bi-plus-lg"></i> NEUE MASCHINE
+        </button>
+    </div>
+
+    <div class="machine-grid">
+        @foreach (var m in Machines)
+        {
+            <div class="machine-card">
+                <div class="card-header">
+                    <i class="@GetIcon(m.MachineType)"></i>                   
+                    <input @bind="m.Name" 
+                           @bind:after="() => Save(m)"
+                           placeholder="Maschinen Name..."
+                           class="inline-input name" />
+                    <span class="status-dot @(m.IsOnline ? "online" : "offline")"></span>
+                </div>
+
+                <div class="card-body">
+                    <div class="input-row">
+                        <div class="input-group full-width">
+                            <label>Beschreibung</label>
+                            <input @bind="m.Description"
+                                   @bind:after="() => Save(m)"
+                                   placeholder="Kurze Beschreibung der Maschine (z.B. Keller Werkstatt)..."
+                                   class="description-input" />
+                        </div>
+                    </div>
+
+                    <div class="input-row">
+                        <div class="input-group">
+                            <label>Typ</label>
+                            <select @bind="m.MachineType" @bind:after="() => Save(m)">
+                                <option>CNC</option>
+                                <option>Laser</option>
+                                <option>3D-Printer</option>
+                            </select>
+                        </div>
+                        <div class="input-group">
+                            <label>IP / Host</label>
+                            <input @bind="m.IpAddress" @bind:after="() => Save(m)" placeholder="127.0.0.1" />
+                        </div>
+                        <div class="input-group">
+                            <label>Port</label>
+                            <input type="number" @bind="m.Port" @bind:after="() => Save(m)" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card-actions">
+                    <button class="btn-delete" @onclick="() => DeleteMachine(m.Id)">
+                        <i class="bi bi-trash"></i> LÖSCHEN
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+<style>
+    .full-width {
+        grid-column: span 3;
+        margin-bottom: 10px;
+    }
+
+    .description-input {
+        width: 100%;
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        color: #ddd;
+        padding: 5px 8px;
+        border-radius: 4px;
+        font-size: 0.9rem;
+    }
+
+    .description-input:focus {
+        border-color: #0078d4;
+        outline: none;
+    }
+
+    .inline-input.name {
+        font-weight: bold;
+        color: #fff;
+        background: transparent;
+        border: none;
+        border-bottom: 1px solid transparent;
+        transition: border 0.2s;
+        flex-grow: 1;
+        margin: 0 10px;
+    }
+
+    .inline-input.name:focus {
+        border-bottom: 1px solid #0078d4;
+        outline: none;
+    }
+</style>
+
+@code {
+    private List<MachineConfig> Machines = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadMachines();
+    }
+
+    private async Task LoadMachines()
+    {
+        Machines = await DbService.GetAllAsync();
+    }
+
+    private async Task CreateNewMachine()
+    {
+        var newMachine = new MachineConfig
+        {
+            Name = "Neue Maschine",
+            Description = "Zusätzliche Infos hier...",
+            MachineType = "CNC",
+            IpAddress = "127.0.0.1",
+            Port = 7125
+        };
+        await DbService.CreateAsync(newMachine);
+        await LoadMachines();
+    }
+
+    private async Task Save(MachineConfig m)
+    {
+        // Falls der Name gelöscht wurde, Fallback setzen
+        if (string.IsNullOrWhiteSpace(m.Name)) m.Name = "Unbenannt";
+        await DbService.UpdateAsync(m);
+    }
+
+    private async Task DeleteMachine(Guid id)
+    {
+        await DbService.DeleteAsync(id);
+        await LoadMachines();
+    }
+
+    private string GetIcon(string type) => type switch
+    {
+        "CNC" => "bi bi-cpu",
+        "Laser" => "bi bi-lightning-charge",
+        "3D-Printer" => "bi bi-layers-half",
+        _ => "bi bi-gear"
+    };
+}

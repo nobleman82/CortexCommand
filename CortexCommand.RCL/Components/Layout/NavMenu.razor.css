@@ -1,0 +1,157 @@
+/* Sidebar Grundstruktur */
+.sidebar-wrapper {
+    width: 70px;
+    height: 100vh; /* Volle Höhe */
+    background: #020617;
+    border-right: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 15px 0;
+    box-sizing: border-box; /* Wichtig, damit Padding nicht addiert wird */
+}
+
+/* Logo Bereich */
+.logo-area {
+    margin-bottom: 40px;
+    font-size: 1.8rem;
+    color: #3b82f6;
+}
+
+.pulse-icon {
+    filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.5));
+}
+
+/* Navigation Icons */
+.icon-nav {
+    width: 100%;
+    gap: 15px;
+}
+
+.nav-item {
+    width: 100%;
+    display: flex;
+    justify-content: center;
+}
+
+    .nav-item ::deep .nav-link {
+        width: 50px;
+        height: 50px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        color: #64748b;
+        font-size: 1.5rem;
+        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        background: transparent;
+    }
+
+        /* Hover Effekt */
+        .nav-item ::deep .nav-link:hover {
+            color: #3b82f6;
+            background: rgba(59, 130, 246, 0.1);
+            transform: translateX(5px);
+        }
+
+        /* Aktiver Link State */
+        .nav-item ::deep .nav-link.active {
+            color: #fff;
+            background: #3b82f6;
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+        }
+
+/* Footer & Status LED */
+.sidebar-footer {
+    margin-top: auto;
+    padding-bottom: 20px;
+}
+
+.connection-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #475569;
+}
+
+    .connection-dot.active {
+        background: #10b981;
+        box-shadow: 0 0 10px #10b981;
+        animation: blink 2s infinite;
+    }
+
+tyle >
+.nav-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.1);
+    margin: 15px auto;
+    width: 30px;
+}
+
+/* Multi-Maschinen Dots Styling */
+.machine-nav-group {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.mini-status-dots {
+    display: flex;
+    gap: 4px;
+    padding: 4px 0;
+    justify-content: center;
+    max-width: 50px;
+    flex-wrap: wrap;
+}
+
+.status-dot-link {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+    border: 1px solid rgba(255,255,255,0.1);
+}
+
+    .status-dot-link:hover {
+        transform: scale(1.4);
+        border-color: #3b82f6;
+    }
+
+    .status-dot-link.online {
+        background: #10b981;
+        box-shadow: 0 0 5px rgba(16, 185, 129, 0.5);
+    }
+
+    .status-dot-link.offline {
+        background: #475569;
+    }
+
+/* Pulsieren für das Logo */
+.pulse-icon {
+    color: #3b82f6;
+    font-size: 1.8rem;
+    filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.5));
+}
+
+.status-dot
+
+@keyframes blink {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.5;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/* Anpassung für den Main-Content */
+main {
+    margin-left: 70px; /* Schiebt den Rest der App nach rechts */
+}

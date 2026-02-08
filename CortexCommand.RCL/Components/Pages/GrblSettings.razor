@@ -1,0 +1,420 @@
+@page "/grbl-settings"
+@using CortexCommand.Core.Services
+@using System.Globalization
+@inject CortexGRBLService GrblService
+@implements IDisposable
+
+<div class="settings-page">
+    <header class="settings-nav">
+        <div class="nav-left">
+            <button class="btn-back" @onclick='() => Nav.NavigateTo("/cnc-control")'>
+                <i class="bi bi-arrow-left-short"></i> ZURÜCK
+            </button>
+            <h1>SYSTEM <span class="highlight">SETUP</span></h1>
+            @if (!string.IsNullOrEmpty(GrblVersion))
+            {
+                <span class="version-badge @(GrblVersion.Contains("1.1") ? "v11" : "v09")">
+                    <i class="bi bi-cpu-fill"></i> GRBL @GrblVersion
+                </span>
+            }
+        </div>
+        <div class="nav-right">
+            <button class="btn-outline" @onclick="LoadSettings">
+                <i class="bi bi-arrow-clockwise"></i> AKTUALISIEREN
+            </button>
+            <button class="btn-save" @onclick="SaveSettings">
+                <i class="bi bi-floppy-fill"></i> EEPROM SPEICHERN
+            </button>
+        </div>
+    </header>
+
+    <div class="settings-content">
+        @if (SettingsList.Count == 0)
+        {
+            <div class="loading-overlay">
+                <div class="loader"></div>
+                <p>Abfrage der Controller-Parameter...</p>
+            </div>
+        }
+        else
+        {
+            @* Der Container hat jetzt die Scroll-Logik *@
+            <div class="settings-container scroll-styled">
+                <table class="settings-table">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Parameter</th>
+                            <th>Wert</th>
+                            <th>Einheit</th>
+                            <th>Beschreibung</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var group in GroupedSettings())
+                        {
+                            <tr class="group-header">
+                                <td colspan="5">
+                                    <i class="@GetGroupIcon(group.Key)"></i> @group.Key
+                                </td>
+                            </tr>
+                            @foreach (var item in group)
+                            {
+                                <tr class="setting-row">
+                                    <td class="id-cell">@item.Id</td>
+                                    <td class="name-cell">@item.Name</td>
+                                    <td class="input-cell">
+                                        <input type="text" @bind="item.Value" @bind:event="oninput" class="setting-input" />
+                                    </td>
+                                    <td class="unit-cell">@item.Unit</td>
+                                    <td class="desc-cell">@item.Description</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Inject] private NavigationManager Nav { get; set; }
+    private List<GrblSettingItem> SettingsList = new();
+    private string GrblVersion = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        GrblService.OnStatusUpdated += HandleGrblFeedback;
+        await GrblService.ConnectAsync();
+
+        await Task.Delay(500);
+        await GrblService.SendCommandAsync("$I");
+        await Task.Delay(200);
+        await LoadSettings();
+    }
+
+    private async Task LoadSettings()
+    {
+        SettingsList.Clear();
+        await GrblService.SendCommandAsync("$$");
+    }
+
+    private void HandleGrblFeedback(GrblStatus status)
+    {
+        string raw = status.Raw ?? "";
+
+        if (raw.Contains("[VER:"))
+        {
+            GrblVersion = raw.Contains("1.1") ? "1.1" : "0.9";
+            InvokeAsync(StateHasChanged);
+        }
+
+        if (raw.StartsWith("$") && raw.Contains("="))
+        {
+            ParseLine(raw);
+        }
+    }
+
+    private void ParseLine(string line)
+    {
+        var match = System.Text.RegularExpressions.Regex.Match(line, @"\$(\d+)=([\d\.]+)");
+        if (match.Success)
+        {
+            string id = "$" + match.Groups[1].Value;
+            string val = match.Groups[2].Value;
+
+            var existing = SettingsList.FirstOrDefault(s => s.Id == id);
+            if (existing != null)
+            {
+                existing.Value = val;
+            }
+            else
+            {
+                var info = GetSettingInfo(id);
+                SettingsList.Add(new GrblSettingItem
+                {
+                    Id = id,
+                    Value = val,
+                    Name = info.name,
+                    Description = info.desc,
+                    Unit = info.unit,
+                    Category = info.cat
+                });
+            }
+            InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task SaveSettings()
+    {
+        foreach (var item in SettingsList)
+        {
+            await GrblService.SendCommandAsync($"{item.Id}={item.Value}");
+            await Task.Delay(30);
+        }
+        await LoadSettings();
+    }
+
+    private string GetGroupIcon(string category) => category switch
+    {
+        "Motor-Timing" => "bi bi-stopwatch",
+        "Motor-Invert" => "bi bi-arrow-left-right",
+        "Protokoll" => "bi bi-terminal",
+        "Planer" => "bi bi-bezier2",
+        "Sicherheit" => "bi bi-shield-lock",
+        "Spindel/Laser" => "bi bi-lightning-charge",
+        "Kalibrierung" => "bi bi-ruler",
+        _ => "bi bi-gear"
+    };
+
+    private IEnumerable<IGrouping<string, GrblSettingItem>> GroupedSettings()
+        => SettingsList.OrderBy(s => int.Parse(s.Id.Replace("$", ""))).GroupBy(s => s.Category);
+
+    public void Dispose() => GrblService.OnStatusUpdated -= HandleGrblFeedback;
+
+    private (string name, string desc, string unit, string cat) GetSettingInfo(string id)
+    {
+        bool isV11 = GrblVersion.Contains("1.1");
+        return id switch
+        {
+            "$0" => ("Step pulse", "Zeit des Schrittimpulses in Mikrosekunden", "usec", "Motor-Timing"),
+            "$1" => ("Step idle delay", "Verzögerung bis Motoren stromlos (255 = Immer an)", "msec", "Motor-Timing"),
+            "$2" => ("Step port invert", "Invertierung der Schritt-Signale (Maske)", "mask", "Motor-Invert"),
+            "$3" => ("Dir port invert", "Invertierung der Richtungs-Signale (Maske)", "mask", "Motor-Invert"),
+            "$10" => isV11 ? ("Status report", "Bitmaske: 1=MPos, 2=WPos", "mask", "Protokoll") : ("Status report", "Alte Maske für Status-Details", "mask", "Protokoll"),
+            "$11" => ("Junction deviation", "Kurvengeschwindigkeit / Ecken-Toleranz", "mm", "Planer"),
+            "$12" => ("Arc tolerance", "Abweichung bei Kreisbögen (G2/G3)", "mm", "Planer"),
+            "$20" => ("Soft limits", "Software-Endschalter (benötigt Homing)", "0/1", "Sicherheit"),
+            "$21" => ("Hard limits", "Stoppt sofort bei Schalterkontakt", "0/1", "Sicherheit"),
+            "$22" => ("Homing cycle", "Referenzfahrt beim Start aktivieren", "0/1", "Sicherheit"),
+            "$23" => ("Homing dir invert", "Richtung der Referenzfahrt invertieren", "mask", "Sicherheit"),
+            "$24" => ("Homing feed", "Langsame Geschwindigkeit beim Antasten", "mm/min", "Sicherheit"),
+            "$25" => ("Homing seek", "Schnelle Suche nach dem Endschalter", "mm/min", "Sicherheit"),
+            "$27" => ("Homing pull-off", "Abstand vom Schalter nach Kontakt", "mm", "Sicherheit"),
+            "$30" => ("Max Spindle", "Max. Spindeldrehzahl (entspricht 5V / 100% PWM)", "RPM", "Spindel/Laser"),
+            "$31" => ("Min Spindle", "Min. Spindeldrehzahl (0V / 0% PWM)", "RPM", "Spindel/Laser"),
+            "$32" => ("Laser Mode", "Laser-Modus (kein Stopp bei Power-Änderung)", "0/1", "Spindel/Laser"),
+            "$100" => ("X Steps/mm", "Schritte für 1mm Weg auf X", "steps", "Kalibrierung"),
+            "$101" => ("Y Steps/mm", "Schritte für 1mm Weg auf Y", "steps", "Kalibrierung"),
+            "$102" => ("Z Steps/mm", "Schritte für 1mm Weg auf Z", "steps", "Kalibrierung"),
+            "$110" => ("X Max rate", "Max. Eilganggeschwindigkeit X", "mm/min", "Kalibrierung"),
+            "$111" => ("Y Max rate", "Max. Eilganggeschwindigkeit Y", "mm/min", "Kalibrierung"),
+            "$112" => ("Z Max rate", "Max. Eilganggeschwindigkeit Z", "mm/min", "Kalibrierung"),
+            "$120" => ("X Accel", "Beschleunigung X-Achse", "mm/sec²", "Kalibrierung"),
+            "$121" => ("Y Accel", "Beschleunigung Y-Achse", "mm/sec²", "Kalibrierung"),
+            "$122" => ("Z Accel", "Beschleunigung Z-Achse", "mm/sec²", "Kalibrierung"),
+            _ => ("Unbekannt", "Keine Info verfügbar", "", "Diverses")
+        };
+    }
+
+    public class GrblSettingItem
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public string Value { get; set; }
+        public string Description { get; set; }
+        public string Unit { get; set; }
+        public string Category { get; set; }
+    }
+}
+
+<style>
+    .settings-page {
+        background: #020617;
+        min-height: 100vh;
+        color: white;
+        padding: 20px;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    .settings-nav {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 25px;
+        background: rgba(30, 41, 59, 0.5);
+        padding: 15px;
+        border-radius: 12px;
+        border: 1px solid #334155;
+    }
+
+    .nav-left {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+    }
+
+    .highlight {
+        color: #3b82f6;
+    }
+
+    .version-badge {
+        padding: 4px 10px;
+        border-radius: 4px;
+        font-size: 0.75rem;
+        font-weight: bold;
+    }
+
+        .version-badge.v11 {
+            background: #059669;
+        }
+
+        .version-badge.v09 {
+            background: #d97706;
+        }
+
+    .btn-back {
+        background: transparent;
+        border: 1px solid #475569;
+        color: #94a3b8;
+        padding: 6px 15px;
+        border-radius: 6px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .btn-save {
+        background: #3b82f6;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    .btn-outline {
+        background: transparent;
+        border: 1px solid #3b82f6;
+        color: #3b82f6;
+        padding: 10px 20px;
+        border-radius: 6px;
+        font-weight: bold;
+        cursor: pointer;
+    }
+
+    /* SCROLLBAR & CONTAINER LOGIK */
+    .settings-container {
+        background: rgba(15, 23, 42, 0.8);
+        border-radius: 12px;
+        border: 1px solid #334155;
+        max-height: calc(100vh - 200px); /* Platz für Header lassen */
+        overflow-y: auto;
+        position: relative;
+    }
+
+    /* Custom Scrollbar Styling */
+    .scroll-styled::-webkit-scrollbar {
+        width: 8px;
+    }
+
+    .scroll-styled::-webkit-scrollbar-track {
+        background: #0f172a;
+    }
+
+    .scroll-styled::-webkit-scrollbar-thumb {
+        background: #334155;
+        border-radius: 10px;
+    }
+
+        .scroll-styled::-webkit-scrollbar-thumb:hover {
+            background: #3b82f6;
+        }
+
+    .settings-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+        /* STICKY HEADER */
+        .settings-table thead th {
+            position: sticky;
+            top: 0;
+            background: #1e293b;
+            color: #94a3b8;
+            padding: 15px;
+            text-align: left;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            z-index: 10;
+            border-bottom: 2px solid #334155;
+        }
+
+    .group-header {
+        background: #0f172a;
+        color: #3b82f6;
+        font-weight: bold;
+        font-size: 0.85rem;
+        text-transform: uppercase;
+    }
+
+        .group-header td {
+            padding: 15px;
+            border-bottom: 1px solid #1e293b;
+        }
+
+    .setting-row:hover {
+        background: rgba(59, 130, 246, 0.05);
+    }
+
+    .setting-row td {
+        padding: 12px 15px;
+        border-bottom: 1px solid #1e293b;
+        font-size: 0.9rem;
+    }
+
+    .id-cell {
+        color: #3b82f6;
+        font-family: monospace;
+        font-weight: bold;
+    }
+
+    .name-cell {
+        color: #e2e8f0;
+    }
+
+    .unit-cell {
+        color: #64748b;
+        font-size: 0.8rem;
+    }
+
+    .desc-cell {
+        color: #94a3b8;
+        font-size: 0.85rem;
+    }
+
+    .setting-input {
+        background: #020617;
+        border: 1px solid #334155;
+        color: #38bdf8;
+        padding: 5px 10px;
+        border-radius: 4px;
+        width: 110px;
+        text-align: right;
+        font-family: monospace;
+    }
+
+    .loader {
+        border: 4px solid #1e293b;
+        border-top: 4px solid #3b82f6;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin-bottom: 15px;
+    }
+
+    @@keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+</style>

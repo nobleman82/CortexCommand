@@ -1,0 +1,72 @@
+@page "/setup/setup"
+@using Microsoft.AspNetCore.Components.Web
+@inject NavigationManager Nav
+
+<div class="setup-wrapper">
+    <nav class="flex justify-between items-center p-6 border-b border-gray-800 bg-gray-900/50" style="display:flex; justify-content: space-between; padding: 1.5rem; border-bottom: 1px solid #1f2937;">
+        <div style="display:flex; align-items: center; gap: 0.75rem;">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" /></svg>
+            <h1 style="font-size: 1.25rem; font-weight: bold;">System-Setup & Deployment</h1>
+        </div>
+        <button class="btn-secondary" @onclick='() => Console.WriteLine("Abbruch")'>Setup abbrechen</button>
+    </nav>
+
+    <main style="flex-grow: 1; display: flex; flex-direction: column; align-items: center; padding: 2rem; overflow-y: auto;">
+        <div style="width: 100%; max-width: 56rem;">
+
+            @* Stepper für Schritt 1 (Statisch, da dies die Step-1-Page ist) *@
+            <div style="display: flex; justify-content: space-between; padding: 0 3rem; margin-bottom: 3rem;">
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+                    <div class="step-circle active">1</div>
+                    <span style="font-size: 10px; color: #3b82f6">Hardware</span>
+                </div>
+                <div class="step-line"></div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+                    <div class="step-circle">2</div>
+                    <span style="font-size: 10px; color: #6b7280">Konfiguration</span>
+                </div>
+                <div class="step-line"></div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+                    <div class="step-circle">3</div>
+                    <span style="font-size: 10px; color: #6b7280">Service</span>
+                </div>
+                <div class="step-line"></div>
+                <div style="display: flex; flex-direction: column; align-items: center; gap: 0.5rem;">
+                    <div class="step-circle">4</div>
+                    <span style="font-size: 10px; color: #6b7280">Deployment</span>
+                </div>
+            </div>
+
+            <div class="fade-in" style="text-align: center;">
+                <h2 style="font-size: 1.875rem; font-weight: bold; margin-bottom: 0.5rem;">Was möchtest du einrichten?</h2>
+                <p style="color: #9ca3af; margin-bottom: 2rem;">Wähle deine Ziel-Hardware aus.</p>
+
+                <div class="hardware-grid">
+                    @* 3D Drucker *@
+                    <div class="setup-card glass" @onclick='() => Nav.NavigateTo("/setup/printer")'>
+                        <div class="icon-container" style="background: rgba(59, 130, 246, 0.1);">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 9V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v5" /><rect x="6" y="14" width="12" height="8" rx="1" /></svg>
+                        </div>
+                        <h3 style="font-weight: bold;">3D Drucker</h3>
+                    </div>
+
+                    @* CNC Fräse *@
+                    <div class="setup-card glass" @onclick='() => Nav.NavigateTo("/setup/cnc")'>
+                        <div class="icon-container" style="background: rgba(249, 115, 22, 0.1);">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#f97316" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2" /><path d="M9 9h6v6H9z" /><path d="M15 2v2" /><path d="M15 20v2" /><path d="M2 15h2" /><path d="M2 9h2" /><path d="M20 15h2" /><path d="M20 9h2" /><path d="M9 2v2" /><path d="M9 20v2" /></svg>
+                        </div>
+                        <h3 style="font-weight: bold;">CNC Fräse</h3>
+                    </div>
+
+                    @* Laser Cutter *@
+                    <div class="setup-card glass" @onclick='() => Nav.NavigateTo("/setup/laser")'>
+                        <div class="icon-container" style="background: rgba(239, 68, 68, 0.1);">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="m13 2-2 10h9L7 22l2-10H1L13 2z" /></svg>
+                        </div>
+                        <h3 style="font-weight: bold;">Laser Cutter</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+</div>

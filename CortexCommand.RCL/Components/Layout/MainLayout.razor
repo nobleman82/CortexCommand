@@ -1,0 +1,84 @@
+﻿@inherits LayoutComponentBase
+@using CortexCommand.Core.Services
+@inject DatabaseService<MachineConfig> DbService
+@inject CortexGRBLService GrblService
+@implements IDisposable
+
+<div class="page">
+    <div class="sidebar">
+        <NavMenu />
+    </div>
+
+    <main>
+        <header class="top-row px-4">
+            <div class="brand">
+                <span class="brand-cortex">CORTEX</span><span class="brand-command">COMMAND</span>
+            </div>
+
+            <div class="device-status-bar">
+                @foreach (var m in Machines)
+                {
+                    <div class="status-badge @m.MachineType.ToLower() @(IsActive(m) ? "active-connection" : "")"
+                         title="@m.Name (@m.IpAddress)">
+                        <span class="dot @(m.IsOnline ? "online" : "offline")"></span>
+                        <span class="badge-text">@GetShortName(m.Name)</span>
+                        @if (IsActive(m))
+                        {
+                            <i class="bi bi-link-45deg active-link-icon"></i>
+                        }
+                    </div>
+                }
+            </div>
+
+            <div class="top-actions">
+                <button class="btn-about" title="System Information">
+                    <i class="bi bi-info-circle"></i>
+                </button>
+            </div>
+        </header>
+
+        <article class="content px-4">
+            @Body
+        </article>
+    </main>
+</div>
+
+
+@code {
+    private List<MachineConfig> Machines = new();
+    private string connectedIp = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Maschinen aus DB laden
+        Machines = await DbService.GetAllAsync();
+
+        // Auf Verbindungsänderungen hören
+        GrblService.OnConnectionChanged += HandleConnectionChange;
+    }
+
+    private void HandleConnectionChange(bool isConnected)
+    {
+        // Wir könnten hier die IP speichern, um das "Active" Badge zu triggern
+        // Da der Service die IP aktuell nicht direkt exponiert, triggern wir nur das UI Update
+        InvokeAsync(StateHasChanged);
+    }
+
+    private bool IsActive(MachineConfig m)
+    {
+        // Einfache Prüfung: Ist der Service verbunden?
+        // Für eine exakte Zuordnung müsste der GrblService die aktuelle Ziel-IP kennen.
+        return GrblService.IsConnected && Machines.Any(x => x.IsOnline);
+    }
+
+    private string GetShortName(string name)
+    {
+        if (string.IsNullOrEmpty(name)) return "??";
+        return name.Length > 8 ? name.Substring(0, 8) + ".." : name;
+    }
+
+    public void Dispose()
+    {
+        GrblService.OnConnectionChanged -= HandleConnectionChange;
+    }
+}

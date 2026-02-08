@@ -1,0 +1,405 @@
+/* Grundstyling - Unverändert */
+.cnc-app-wrapper {
+    background: #080a0f;
+    color: #e2e8f0;
+    min-height: 100vh;
+    padding: 1.5rem;
+    font-family: 'Consolas', monospace;
+}
+
+/* WICHTIG: Die Fix-Zeile für das Schrumpfen */
+.cnc-main-layout {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr) 300px; /* minmax(0, 1fr) erlaubt das Schrumpfen */
+    gap: 1.5rem;
+}
+
+/* Restliches Styling - Unverändert wie von dir vorgegeben */
+.dro-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.dro-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: rgba(0,0,0,0.3);
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    border: 1px solid rgba(255,255,255,0.05);
+}
+
+.dro-card {
+    margin-bottom: 1rem;
+}
+
+.axis-label {
+    color: #4b5563;
+    font-weight: bold;
+    font-size: 1.2rem;
+}
+
+.axis-value {
+    font-size: 1.8rem;
+    color: #fff;
+    text-shadow: 0 0 10px rgba(59, 130, 246, 0.5);
+}
+
+.btn-zero {
+    background: transparent;
+    border: 1px solid #3b82f6;
+    color: #3b82f6;
+    font-size: 0.7rem;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.homing-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+}
+
+.btn-home {
+    background: #1e3a8a;
+    border: none;
+    color: #fff;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.btn-probe {
+    background: #10b981;
+    border: none;
+    color: #fff;
+    padding: 0.5rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.slider-group {
+    margin-bottom: 1rem;
+}
+
+.slider-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: #94a3b8;
+    margin-bottom: 0.25rem;
+}
+
+.cnc-range {
+    width: 100%;
+    accent-color: #3b82f6;
+    cursor: pointer;
+}
+
+.orange {
+    accent-color: #f59e0b;
+}
+
+.cyan {
+    accent-color: #06b6d4;
+}
+
+.leveling-grid-inputs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.input-unit label {
+    font-size: 0.7rem;
+    color: #64748b;
+    display: block;
+    margin-bottom: 0.25rem;
+}
+
+.flex-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+    .flex-row input {
+        width: 60px;
+        background: #111827;
+        border: 1px solid #334155;
+        color: #fff;
+        padding: 4px;
+        border-radius: 4px;
+        text-align: center;
+    }
+
+.btn-upload {
+    width: 100%;
+    background: #4f46e5;
+    color: white;
+    border: none;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.75rem;
+}
+
+.btn-level-start {
+    width: 100%;
+    background: #4f46e5;
+    color: white;
+    border: none;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.75rem;
+    margin-bottom: 10px;
+    margin-top: 10px;
+}
+
+.btn-start {
+    width: 100%;
+    background: #4f46e5;
+    color: white;
+    border: none;
+    padding: 0.75rem;
+    margin-bottom: 10px;
+    border-radius: 0.5rem;
+    font-weight: bold;
+    cursor: pointer;
+    font-size: 0.75rem;
+}
+
+.btn-action-outline {
+    background: #1e293b;
+    border: 1px solid #3b82f6;
+    color: #3b82f6;
+    padding: 0.5rem 1rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+    font-weight: bold;
+    margin-bottom: 10px;
+}
+
+.btn-emergency {
+    background: #dc2626;
+    color: white;
+    padding: 0.5rem 1.5rem;
+    border-radius: 0.5rem;
+    font-weight: 900;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 0 15px rgba(220, 38, 38, 0.4);
+    animation: pulse 2s infinite;
+    margin-bottom: 10px;
+}
+
+.center-col {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.visualizer-card-top {
+    height: 400px;
+    background: rgba(2, 6, 23, 0.8);
+    border: 1px solid #1e293b;
+    display: flex;
+    flex-direction: column;
+    padding: 1.25rem;
+}
+
+.visualizer-header {
+    font-size: 0.75rem;
+    color: #475569;
+}
+
+.panel-title {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: 800;
+    margin-bottom: 0.75rem;
+    text-transform: uppercase;
+}
+
+.jog-cross {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    margin-bottom: 1rem;
+}
+
+.jog-row {
+    display: flex;
+    gap: 5px;
+}
+
+.jog-btn {
+    width: 60px;
+    height: 60px;
+    background: #1f2937;
+    border: 1px solid #374151;
+    color: white;
+    border-radius: 10px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+}
+
+    .jog-btn:active {
+        background: #3b82f6;
+        transform: scale(0.95);
+    }
+
+.home-btn {
+    background: rgba(59, 130, 246, 0.1);
+    border-color: #3b82f6;
+    color: #3b82f6;
+}
+
+.jog-z-row {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 1rem;
+}
+
+.jog-btn-z {
+    width: 92px;
+    padding: 10px;
+    background: #1f2937;
+    border: 1px solid #f59e0b;
+    color: #f59e0b;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.step-btn {
+    width: 50px;
+    height: 30px;
+    background: #1f2937;
+    border: 1px solid #374151;
+    color: white;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.step-btnactive {
+    width: 50px;
+    height: 30px;
+    background: #1f2937;
+    border: 1px solid #f59e0b;
+    color: white;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.gcode-preview, .logging-preview {
+    background: #000;
+    padding: 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+}
+
+.g-line {
+    color: #475569;
+}
+
+    .g-line.active {
+        color: #fbbf24;
+        font-weight: bold;
+    }
+
+.glass-panel {
+    background: rgba(17, 24, 39, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 1rem;
+    padding: 1.25rem;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+}
+
+.panel-header {
+    font-size: 0.7rem;
+    color: #64748b;
+    font-weight: bold;
+    margin-bottom: 1rem;
+    letter-spacing: 1px;
+}
+
+/* Styling für die Limit-LEDs */
+.limit-switch-panel {
+    margin-top: 15px;
+    padding-top: 10px;
+    border-top: 1px solid #334155;
+}
+
+.panel-header-sm {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    margin-bottom: 5px;
+    text-transform: uppercase;
+}
+
+.limit-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.limit-led {
+    background: #1e293b;
+    color: #475569;
+    text-align: center;
+    font-size: 0.7rem;
+    padding: 4px;
+    border-radius: 4px;
+    border: 1px solid #334155;
+    transition: all 0.2s;
+}
+
+    .limit-led.active {
+        background: #ef4444;
+        color: white;
+        box-shadow: 0 0 10px #ef4444;
+        border-color: #f87171;
+    }
+
+    .limit-led.probe.active {
+        background: #3b82f6;
+        box-shadow: 0 0 10px #3b82f6;
+        border-color: #60a5fa;
+    }
+
+.cnc-input-full {
+    width: 100%;
+    background: #111827;
+    border: 1px solid #334155;
+    color: white;
+    padding: 6px;
+    border-radius: 4px;
+}
+
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.05);
+    }
+
+    100% {
+        transform: scale(1);
+    }
+}
