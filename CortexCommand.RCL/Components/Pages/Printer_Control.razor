@@ -1,0 +1,116 @@
+@page "/printer-control/{PrinterId:guid}"
+@page "/printer-control"
+@using CortexCommand.Core.Services
+@inject DatabaseService<MachineConfig> DbService
+@inject CameraTunnelService Tunnel
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="cortex-printer-container" style="background-color: #0b0f1a; min-height: 100vh; padding: 20px; color: white;">
+    @if (PrinterId == Guid.Empty)
+    {
+        <div class="center-msg">
+            <h3 style="color: #6b7280;">Bitte wählen Sie eine Maschine aus.</h3>
+        </div>
+    }
+    else if (Printer == null)
+    {
+        <div class="center-msg">
+            <p style="color: #9ca3af;">Lade Kameradaten...</p>
+        </div>
+    }
+    else
+    {
+        <div class="cortex-panel" style="background: #111827; border-radius: 12px; border: 1px solid #1f2937; overflow: hidden;">
+            <div class="panel-header" style="padding: 15px; border-bottom: 1px solid #1f2937; background: #1a202c; display: flex; justify-content: space-between;">
+                <span style="font-weight: bold;">LIVE FEED: @Printer.Name</span>
+                <span style="color: #3b82f6;">SHARED TUNNEL ACTIVE</span>
+            </div>
+
+            <div class="camera-wrapper" style="background: #000; display: flex; justify-content: center; align-items: center; min-height: 400px; position: relative;">
+                @if (!string.IsNullOrEmpty(_currentImageSource))
+                {
+                    <img src="@_currentImageSource"
+                         style="max-width: 100%; height: auto; display: block;"
+                         alt="Maschinen Kamera Feed" />
+                }
+                else
+                {
+                    <div style="text-align: center;">
+                        <div style="border: 4px solid #f3f3f3; border-top: 4px solid #3498db; border-radius: 50%; width: 40px; height: 40px; animation: spin 2s linear infinite; margin: 0 auto;"></div>
+                        <p style="color: #4b5563; margin-top: 10px;">Warte auf Shared Stream von @Printer.IpAddress...</p>
+                    </div>
+                }
+            </div>
+
+            <div style="padding: 15px; background: #1a202c; font-size: 0.85rem; color: #9ca3af; display: flex; justify-content: space-between;">
+                <span><strong>Modus:</strong> Multi-Client Relay</span>
+                <span>IP: @Printer.IpAddress</span>
+            </div>
+        </div>
+    }
+</div>
+
+<style>
+    @@keyframes spin {
+        0% {
+            transform: rotate(0deg);
+        }
+
+        100% {
+            transform: rotate(360deg);
+        }
+    }
+</style>
+
+@code {
+    [Parameter] public Guid PrinterId { get; set; }
+    private MachineConfig? Printer { get; set; }
+    private string? _currentImageSource;
+    private string? _lastSubscribedIp;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (PrinterId != Guid.Empty)
+        {
+            var machines = await DbService.GetAllAsync();
+            var newPrinter = machines.FirstOrDefault(m => m.Id == PrinterId);
+
+            if (newPrinter != null)
+            {
+                // Falls sich die IP geändert hat oder wir von einem anderen Drucker kommen
+                if (_lastSubscribedIp != newPrinter.IpAddress)
+                {
+                    if (!string.IsNullOrEmpty(_lastSubscribedIp))
+                    {
+                        Tunnel.Unsubscribe(HandleFrame);
+                    }
+
+                    Printer = newPrinter;
+                    _lastSubscribedIp = Printer.IpAddress;
+
+                    // Wir nutzen die neue Subscribe-Methode!
+                    Tunnel.Subscribe(Printer.IpAddress, HandleFrame);
+                }
+            }
+        }
+    }
+
+    private void HandleFrame(string base64Image)
+    {
+        _currentImageSource = base64Image;
+        InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        // 1. Wir melden uns vom Event ab
+        Tunnel.Unsubscribe(HandleFrame);
+
+        // 2. Wir löschen die Bildquelle im UI sofort,
+        // damit beim nächsten Laden nicht das alte Bild kurz aufblitzt
+        _currentImageSource = null;
+
+        
+    }
+}

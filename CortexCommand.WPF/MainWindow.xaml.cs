@@ -27,6 +27,7 @@ namespace CortexCommand.WPF
             // 4. Set the root component type from the RCL
             // Ensure CortexCommand.RCL.Routes exists in your Razor Class Library
             rootComponent.ComponentType = typeof(CortexCommand.RCL.Routes);
+
         }
 
         /// <summary>
@@ -35,16 +36,15 @@ namespace CortexCommand.WPF
         /// </summary>
         private void ConfigureSharedServices(IServiceCollection services)
         {
-            // Register the storage provider (Filesystem for WPF)
+
+            // 2. Shared Services (Exakt wie im Server!)
+            services.AddHttpClient(); // Wichtig für IHttpClientFactory
+            services.AddSingleton<CameraTunnelService>(); 
             services.AddScoped<IStorageProvider, ServerFileStorageProvider>();
-
-            // Register generic database services for entities
-            services.AddScoped(typeof(DatabaseService<>));
-            services.AddSingleton<CortexGRBLService>(sp => new CortexGRBLService("ws://localhost:7125"));
-            // Register the Moonraker communication service
+            services.AddScoped(typeof(DatabaseService<>)); // GEÄNDERT auf Scoped!
             services.AddScoped(sp => new MoonrakerService("127.0.0.1"));
+            services.AddSingleton<CortexGRBLService>(sp => new CortexGRBLService("ws://localhost:7125"));
 
-            // Enable developer tools for debugging the WebView in DEBUG mode
 #if DEBUG
             services.AddBlazorWebViewDeveloperTools();
 #endif

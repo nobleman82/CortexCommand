@@ -1,13 +1,21 @@
-﻿@page "/"
+@page "/"
 @using CortexCommand.Core.Services
 @inject DatabaseService<MachineConfig> DbService
 @inject CortexGRBLService GrblService
+@inject CameraTunnelService CameraService
+@inject NavigationManager Nav
 @implements IDisposable
 
 <div class="dashboard-wrapper">
     <div class="dashboard-header">
-        <h2><i class="bi bi-speedometer2"></i> MULTI-MACHINE <span class="highlight">DASHBOARD</span></h2>
-        <div class="system-clock">@DateTime.Now.ToString("HH:mm:ss")</div>
+        <h2><i class="bi bi-speedometer2 pulse-icon"></i> MULTI-MACHINE <span class="highlight">DASHBOARD</span></h2>
+        <div class="header-right">
+            @if (_isRefreshing)
+            {
+                <span class="refresh-spinner"><i class="bi bi-arrow-repeat"></i></span>
+            }
+            <div class="system-clock">@DateTime.Now.ToString("HH:mm:ss")</div>
+        </div>
     </div>
 
     <div class="widget-grid">
@@ -20,23 +28,33 @@
                         <span class="machine-type">@machine.MachineType</span>
                     </div>
                     <div class="status-badge @(machine.IsOnline ? "online" : "offline")">
+                        <div class="dot"></div>
                         @(machine.IsOnline ? "LIVE" : "OFFLINE")
                     </div>
                 </div>
 
-                <div class="widget-visual">
-                    @if (machine.MachineType == "CNC")
+                <div class="widget-visual" @onclick="() => NavigateToControl(machine)">
+                    @if (machine.IsOnline && Snapshots.TryGetValue(machine.Id, out var imgSource))
                     {
-                        <div class="preview-placeholder">
-                            <i class="bi bi-box-seam"></i>
-                            <span>3D G-CODE VORSCHAU</span>
+                        <img src="@imgSource" class="camera-snapshot" alt="Feed @machine.Name" />
+                        <div class="visual-overlay">
+                            <i class="bi bi-zoom-in"></i>
+                            <span>LIVE STEUERUNG</span>
                         </div>
                     }
-                    else if (machine.MachineType == "Laser")
+                    else
                     {
-                        <div class="preview-placeholder camera">
-                            <i class="bi bi-camera-video"></i>
-                            <span>KAMERA STREAM</span>
+                        <div class="preview-placeholder">
+                            @if (machine.MachineType == "CNC")
+                            {
+                                <i class="bi bi-box-seam"></i>
+                                <span>G-CODE VORSCHAU</span>
+                            }
+                            else
+                            {
+                                <i class="bi bi-camera-video-off"></i>
+                                <span>@(machine.IsOnline ? "SUCHE STREAM..." : "KAMERA OFFLINE")</span>
+                            }
                         </div>
                     }
                 </div>
@@ -45,9 +63,9 @@
                     <div class="mini-dro">
                         @if (IsActive(machine))
                         {
-                            <div class="dro-item"><span>X</span> @CurrentStatus.WPos.X.ToString("F2")</div>
-                            <div class="dro-item"><span>Y</span> @CurrentStatus.WPos.Y.ToString("F2")</div>
-                            <div class="dro-item"><span>Z</span> @CurrentStatus.WPos.Z.ToString("F2")</div>
+                            <div class="dro-item"><span>X</span>@CurrentStatus.WPos.X.ToString("F2")</div>
+                            <div class="dro-item"><span>Y</span>@CurrentStatus.WPos.Y.ToString("F2")</div>
+                            <div class="dro-item"><span>Z</span>@CurrentStatus.WPos.Z.ToString("F2")</div>
                         }
                         else
                         {
@@ -58,7 +76,7 @@
                     </div>
 
                     <div class="widget-actions">
-                        <button class="btn-connect" @onclick="() => ConnectTo(machine)">
+                        <button class="btn-connect" @onclick="() => NavigateToControl(machine)">
                             <i class="bi bi-plug"></i> STEUERN
                         </button>
                     </div>
@@ -68,168 +86,47 @@
     </div>
 </div>
 
-<style>
-    .dashboard-wrapper {
-        padding: 25px;
-        background: #0f0f11;
-        min-height: 100vh;
-        color: white;
-    }
-
-    .dashboard-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-bottom: 30px;
-        border-bottom: 1px solid #333;
-        padding-bottom: 10px;
-    }
-
-    .highlight {
-        color: #00aaff;
-    }
-
-    /* Grid Layout */
-    .widget-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
-        gap: 25px;
-    }
-
-    /* Widget Styling */
-    .machine-widget {
-        background: #1a1a1e;
-        border-radius: 12px;
-        border: 1px solid #333;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
-        transition: transform 0.2s, box-shadow 0.2s;
-    }
-
-        .machine-widget:hover {
-            transform: translateY(-5px);
-            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
-        }
-
-    .active-border {
-        border-color: #00aaff;
-        box-shadow: 0 0 15px rgba(0, 170, 255, 0.2);
-    }
-
-    .widget-header {
-        padding: 15px;
-        display: flex;
-        justify-content: space-between;
-        background: rgba(255,255,255,0.03);
-    }
-
-    .machine-name {
-        display: block;
-        font-weight: bold;
-        font-size: 1.1rem;
-    }
-
-    .machine-type {
-        font-size: 0.75rem;
-        color: #888;
-        text-transform: uppercase;
-    }
-
-    .status-badge {
-        padding: 4px 10px;
-        border-radius: 20px;
-        font-size: 0.7rem;
-        font-weight: bold;
-    }
-
-    .online {
-        background: rgba(0, 255, 100, 0.1);
-        color: #00ff64;
-        border: 1px solid #00ff64;
-    }
-
-    .offline {
-        background: rgba(255, 255, 255, 0.05);
-        color: #888;
-        border: 1px solid #444;
-    }
-
-    /* Visual Area */
-    .widget-visual {
-        height: 180px;
-        background: #000;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        position: relative;
-    }
-
-    .preview-placeholder {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        color: #444;
-    }
-
-        .preview-placeholder i {
-            font-size: 3rem;
-            margin-bottom: 10px;
-        }
-
-        .preview-placeholder span {
-            font-size: 0.7rem;
-            letter-spacing: 1px;
-        }
-
-    /* Footer & DRO */
-    .widget-footer {
-        padding: 15px;
-        background: rgba(0,0,0,0.2);
-    }
-
-    .mini-dro {
-        display: flex;
-        justify-content: space-around;
-        margin-bottom: 15px;
-        font-family: 'Courier New', monospace;
-    }
-
-    .dro-item span {
-        color: #00aaff;
-        margin-right: 5px;
-        font-weight: bold;
-    }
-
-    .dro-item.disabled {
-        color: #444;
-    }
-
-    .btn-connect {
-        width: 100%;
-        padding: 10px;
-        border: none;
-        border-radius: 6px;
-        background: #00aaff;
-        color: white;
-        font-weight: bold;
-        cursor: pointer;
-    }
-
-        .btn-connect:hover {
-            background: #0088cc;
-        }
-</style>
-
 @code {
     private List<MachineConfig> Machines = new();
+    private Dictionary<Guid, string> Snapshots = new();
     private GrblStatus CurrentStatus = new();
     private string ActiveMachineIp = "";
+    private System.Timers.Timer? _refreshTimer;
+    private bool _isRefreshing = false;
 
     protected override async Task OnInitializedAsync()
     {
         Machines = await DbService.GetAllAsync();
         GrblService.OnStatusUpdated += HandleStatusUpdate;
+
+        // Timer auf 20 Sekunden gestellt, um den Drucker nicht zu stressen
+        _refreshTimer = new System.Timers.Timer(20000);
+        _refreshTimer.Elapsed += async (s, e) => await RefreshSnapshots();
+        _refreshTimer.AutoReset = true;
+        _refreshTimer.Enabled = true;
+
+        // Erster Snapshot sofort beim Laden
+        _ = RefreshSnapshots();
+    }
+
+    private async Task RefreshSnapshots()
+    {
+        if (_isRefreshing) return;
+
+        _isRefreshing = true;
+        await InvokeAsync(StateHasChanged);
+
+        foreach (var m in Machines.Where(x => x.IsOnline))
+        {
+            var img = await CameraService.GetSnapshotAsync(m.IpAddress);
+            if (!string.IsNullOrEmpty(img))
+            {
+                Snapshots[m.Id] = img;
+            }
+        }
+
+        _isRefreshing = false;
+        await InvokeAsync(StateHasChanged);
     }
 
     private void HandleStatusUpdate(GrblStatus status)
@@ -241,16 +138,17 @@
         });
     }
 
-    private bool IsActive(MachineConfig m) => GrblService.IsConnected && m.IpAddress == ActiveMachineIp;
-
-    private async Task ConnectTo(MachineConfig m)
+    private void NavigateToControl(MachineConfig m)
     {
-        ActiveMachineIp = m.IpAddress;
-        await GrblService.ConnectAsync(m.IpAddress, m.Port);
+        Nav.NavigateTo($"/printer-control/{m.Id}");
     }
+
+    private bool IsActive(MachineConfig m) => GrblService.IsConnected && m.IpAddress == ActiveMachineIp;
 
     public void Dispose()
     {
         GrblService.OnStatusUpdated -= HandleStatusUpdate;
+        _refreshTimer?.Stop();
+        _refreshTimer?.Dispose();
     }
 }

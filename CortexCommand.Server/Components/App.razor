@@ -1,40 +1,36 @@
-﻿<!DOCTYPE html>
-<html lang="de">
-
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
     
-    <ResourcePreloader />
-    
-    @* Bootstrap (falls im Server-Projekt vorhanden) *@
-    <link rel="stylesheet" href="@Assets["lib/bootstrap/dist/css/bootstrap.min.css"]" />
+    <HeadOutlet @rendermode="InteractiveServer" />
 
-    @* 1. CSS aus der Razor Class Library (RCL) *@
+    @* 1. CSS aus der Razor Class Library (RCL) - ABSOLUT WICHTIG *@
     <link rel="stylesheet" href="_content/CortexCommand.RCL/css/app.css" />
+    <link rel="stylesheet" href="_content/CortexCommand.RCL/css/bootstrap-icons.css"/>
 
-    @* 2. CSS Isolation für Server und RCL *@
-    <link rel="stylesheet" href="@Assets["app.css"]" />
-    <link rel="stylesheet" href="@Assets["CortexCommand.Server.styles.css"]" />
+    @* 2. CSS Isolation - Falls du Scoped CSS in der RCL nutzt *@
+    <link rel="stylesheet" href="CortexCommand.RCL.styles.css" />
     
+    @* 3. Server-eigene Styles (nur falls nötig) *@
+    <link rel="stylesheet" href="@Assets["CortexCommand.Server.styles.css"]" />
+
     <ImportMap />
     <link rel="icon" type="image/png" href="favicon.png" />
-    <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
-<body style="background-color: #0b0f1a;"> @* Passend zu deinem WPF-Design *@
+<body style="background-color: #0b0f1a;">
 
-    @* 3. Die Routes-Komponente aus der RCL *@
+    @* Routes Komponente aus der RCL *@
     <Routes @rendermode="InteractiveServer" />
 
     <ReconnectModal />
     
-    @* 4. Das Framework-Skript für den Server *@
+    @* Scripte aus der RCL *@
     <script src="_content/CortexCommand.RCL/js/three.min.js"></script>
     <script src="_content/CortexCommand.RCL/js/OrbitControls.js"></script>
     <script src="_content/CortexCommand.RCL/js/cnc-visualizer.js"></script>
+    
+    @* Framework Skript für den Server (WICHTIG: blazor.web.js) *@
     <script src="_framework/blazor.web.js"></script>
 </body>
-
-</html>

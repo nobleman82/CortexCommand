@@ -1,0 +1,20 @@
+[
+  {
+    "Id": "0279e6fb-5825-43a5-9c49-6d08a2cdcd77",
+    "CreatedAt": "2026-02-09T14:21:29.9669435Z",
+    "Name": "Neue Maschine",
+    "IpAddress": "127.0.0.1",
+    "Port": 7125,
+    "MachineType": "CNC",
+    "Description": "Zus\u00E4tzliche Infos hier..."
+  },
+  {
+    "Id": "3bd15baf-c705-4c23-92da-f99f47b447f5",
+    "CreatedAt": "2026-02-09T14:24:48.1969912Z",
+    "Name": "Prusa I3",
+    "IpAddress": "10.0.0.58",
+    "Port": 7125,
+    "MachineType": "3D-Printer",
+    "Description": "Zus\u00E4tzliche Infos hier..."
+  }
+]

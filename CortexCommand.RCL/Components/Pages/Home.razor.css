@@ -1,0 +1,244 @@
+
+/* Dashboard Grundgerüst - Farblich an Sidebar angepasst */
+.dashboard-wrapper {
+    padding: 30px;
+    background: #020617; /* Identisch zu Sidebar */
+    min-height: 100vh;
+    color: #f8fafc;
+}
+
+.dashboard-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 30px;
+    border-bottom: 1px solid #1e293b;
+    padding-bottom: 15px;
+}
+
+.highlight {
+    color: #3b82f6;
+    font-weight: 800;
+}
+
+.header-right {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.refresh-indicator {
+    color: #64748b;
+    font-size: 1.2rem;
+    transition: all 0.5s;
+}
+
+    .refresh-indicator.active {
+        color: #3b82f6;
+        animation: spin 1s infinite linear;
+    }
+
+/* Grid */
+.widget-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 25px;
+}
+
+/* Machine Widget */
+.machine-widget {
+    background: #0f172a;
+    border-radius: 16px;
+    border: 1px solid #1e293b;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+    .machine-widget:hover {
+        transform: translateY(-5px);
+        border-color: #3b82f6;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+    }
+
+.active-border {
+    border-color: #3b82f6;
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.15);
+}
+
+.widget-header {
+    padding: 15px 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(30, 41, 59, 0.5);
+}
+
+.machine-name {
+    display: block;
+    font-weight: 700;
+    color: #fff;
+}
+
+.machine-type {
+    font-size: 0.7rem;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+/* Status Badge */
+.status-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 0.65rem;
+    font-weight: 800;
+    border: 1px solid transparent;
+}
+
+    .status-badge .dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+    }
+
+.online {
+    background: rgba(16, 185, 129, 0.1);
+    color: #10b981;
+    border-color: rgba(16, 185, 129, 0.2);
+}
+
+    .online .dot {
+        background: #10b981;
+        box-shadow: 0 0 8px #10b981;
+        animation: blink 2s infinite;
+    }
+
+.offline {
+    background: rgba(71, 85, 105, 0.1);
+    color: #94a3b8;
+    border-color: rgba(71, 85, 105, 0.2);
+}
+
+    .offline .dot {
+        background: #475569;
+    }
+
+/* Visual Area & Camera */
+.widget-visual {
+    height: 200px;
+    background: #000;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: relative;
+    cursor: pointer;
+}
+
+.camera-snapshot {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.3s;
+}
+
+.visual-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(59, 130, 246, 0.2);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.widget-visual:hover .visual-overlay {
+    opacity: 1;
+}
+
+.visual-overlay i {
+    font-size: 2rem;
+    color: #fff;
+}
+
+.preview-placeholder {
+    color: #334155;
+    text-align: center;
+}
+
+    .preview-placeholder i {
+        font-size: 3.5rem;
+        display: block;
+        margin-bottom: 10px;
+    }
+
+    .preview-placeholder span {
+        font-size: 0.7rem;
+        font-weight: 600;
+    }
+
+/* DRO & Actions */
+.widget-footer {
+    padding: 20px;
+    background: #0f172a;
+}
+
+.mini-dro {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
+    background: #020617;
+    padding: 10px;
+    border-radius: 8px;
+    font-family: 'JetBrains Mono', 'Courier New', monospace;
+}
+
+.dro-item {
+    font-size: 0.9rem;
+    color: #fff;
+}
+
+    .dro-item span {
+        color: #3b82f6;
+        margin-right: 4px;
+        font-weight: 800;
+    }
+
+    .dro-item.disabled {
+        color: #334155;
+    }
+
+.btn-control {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 10px;
+    background: #3b82f6;
+    color: white;
+    font-weight: 700;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s;
+}
+
+    .btn-control:hover {
+        background: #2563eb;
+        transform: scale(1.02);
+    }
+
+@keyframes spin {
+    from {
+        transform: rotate(0deg);
+    }
+
+    to {
+        transform: rotate(360deg);
+    }
+}

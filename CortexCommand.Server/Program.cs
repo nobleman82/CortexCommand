@@ -10,8 +10,11 @@ builder.Services.AddRazorComponents()
 // 2. Deine Shared Services registrieren (identisch zur WPF-App)
 // Hier musst du ggf. IStorageProvider für den Server anpassen, 
 // falls der Server anders speichert als die WPF-App.
+// In der Methode, wo du Services registrierst:
+builder.Services.AddHttpClient(); // Wichtig für IHttpClientFactory
+builder.Services.AddSingleton<CameraTunnelService>();
 builder.Services.AddScoped<IStorageProvider, ServerFileStorageProvider>();
-builder.Services.AddSingleton<DatabaseService<MachineConfig>>();
+builder.Services.AddScoped<DatabaseService<MachineConfig>>();
 builder.Services.AddScoped(sp => new MoonrakerService("127.0.0.1"));
 builder.Services.AddSingleton<CortexGRBLService>(sp => new CortexGRBLService("ws://localhost:7125"));
 

@@ -1,4 +1,4 @@
-﻿@using CortexCommand.Core.Services
+@using CortexCommand.Core.Services
 @inject DatabaseService<MachineConfig> DbService
 @inject NavigationManager Nav
 
@@ -15,7 +15,7 @@
             </NavLink>
         </div>
 
-        @* CNC STEUERUNG mit Multi-Maschinen-Indikator *@
+        @* CNC STEUERUNG *@
         <div class="nav-item machine-nav-group">
             <NavLink class="nav-link" href="cnc-control" title="CNC Steuerung">
                 <i class="bi bi-controller"></i>
@@ -27,8 +27,48 @@
                     @foreach (var cnc in Machines.Where(m => m.MachineType == "CNC"))
                     {
                         <div class="status-dot-link @(cnc.IsOnline ? "online" : "offline")"
-                             title="@cnc.Name (@cnc.IpAddress)"
+                             title="CNC: @cnc.Name (@cnc.IpAddress)"
                              @onclick='() => Nav.NavigateTo($"/cnc-control/{cnc.Id}")'>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @* 3D-PRINTER STEUERUNG (Moonraker) *@
+        <div class="nav-item machine-nav-group">
+            <NavLink class="nav-link" href="printer-control" title="3D-Drucker">
+                <i class="bi bi-box-seam"></i>
+            </NavLink>
+
+            @if (Machines.Any(m => m.MachineType == "3D-Printer"))
+            {
+                <div class="mini-status-dots">
+                    @foreach (var printer in Machines.Where(m => m.MachineType == "3D-Printer"))
+                    {
+                        <div class="status-dot-link @(printer.IsOnline ? "online" : "offline")"
+                             title="Printer: @printer.Name (@printer.IpAddress)"
+                             @onclick='() => Nav.NavigateTo($"/printer-control/{printer.Id}")'>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        @* LASER STEUERUNG (Platzhalter) *@
+        <div class="nav-item machine-nav-group">
+            <NavLink class="nav-link" href="laser-control" title="Laser Cutter">
+                <i class="bi bi-lightning-charge"></i>
+            </NavLink>
+
+            @if (Machines.Any(m => m.MachineType == "Laser"))
+            {
+                <div class="mini-status-dots">
+                    @foreach (var laser in Machines.Where(m => m.MachineType == "Laser"))
+                    {
+                        <div class="status-dot-link @(laser.IsOnline ? "online" : "offline")"
+                             title="Laser: @laser.Name (@laser.IpAddress)"
+                             @onclick='() => Nav.NavigateTo($"/laser-control/{laser.Id}")'>
                         </div>
                     }
                 </div>
@@ -62,20 +102,14 @@
     </div>
 </div>
 
-
-
 @code {
     private List<MachineConfig> Machines = new();
 
     protected override async Task OnInitializedAsync()
     {
-        // Initiales Laden der Maschinen für die Dots
         Machines = await DbService.GetAllAsync();
 
-        // Optional: Hier könnte man einen Timer starten, der regelmäßig
-        // den Online-Status der IPs prüft (Ping/Health-Check)
+        // Mocking Online Status für die UI-Vorschau
+        foreach (var m in Machines) m.IsOnline = true;
     }
-
-    // Falls sich die Maschinenliste im Verbindungs-Manager ändert,
-    // müsste hier ein Event-Handling rein, um die Sidebar zu refreshen.
 }
