@@ -17,6 +17,7 @@ namespace CortexCommand.Core.Services
         public event Action<string> OnErrorReceived;
         public event Action<bool> OnConnectionChanged;
 
+
         public bool IsConnected => _webSocket?.State == WebSocketState.Open;
 
         public CortexGRBLService(string defaultUrl = "ws://localhost:7125")
@@ -24,14 +25,16 @@ namespace CortexCommand.Core.Services
             _serverUri = new Uri(defaultUrl);
         }
 
-        public async Task ConnectAsync(string ip, int port)
+        // 1. Änderung: Task<bool> statt Task
+        public async Task<bool> ConnectAsync(string ip, int port)
         {
             string wsUrl = $"ws://{ip}:{port}";
             _serverUri = new Uri(wsUrl);
-            await ConnectAsync();
+            return await ConnectAsync(); // Gibt das Ergebnis weiter
         }
 
-        public async Task ConnectAsync()
+        // 2. Änderung: Task<bool> statt Task
+        public async Task<bool> ConnectAsync()
         {
             if (IsConnected)
             {
@@ -43,14 +46,23 @@ namespace CortexCommand.Core.Services
 
             try
             {
-                await _webSocket.ConnectAsync(_serverUri, _cts.Token);
+                // Wir setzen ein Timeout, damit der Connect nicht ewig hängt
+                using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                using var combinedCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token, timeoutCts.Token);
+
+                await _webSocket.ConnectAsync(_serverUri, combinedCts.Token);
+
                 OnConnectionChanged?.Invoke(true);
                 _ = Task.Run(ReceiveLoop, _cts.Token);
+
+                return true; // Verbindung erfolgreich
             }
             catch (Exception ex)
             {
                 OnErrorReceived?.Invoke($"Verbindungsfehler ({_serverUri}): {ex.Message}");
                 OnConnectionChanged?.Invoke(false);
+
+                return false; // Verbindung fehlgeschlagen
             }
         }
 

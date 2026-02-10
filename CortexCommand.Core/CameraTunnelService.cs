@@ -1,24 +1,24 @@
-using System.Net.Http;
+using System.Net.WebSockets;
 using System.Diagnostics;
-using System.Collections.Concurrent;
 
 namespace CortexCommand.Core.Services;
 
 public class CameraTunnelService : IDisposable
 {
-    private readonly IHttpClientFactory _httpClientFactory;
+    private ClientWebSocket? _webSocket;
     private CancellationTokenSource? _cts;
 
-    // Event für alle Abonnenten
+    // Event für alle Blazor-Komponenten
     public event Action<string>? OnFrameReceived;
 
     private int _subscriberCount = 0;
     private string? _activeIp;
     private bool _isStreaming = false;
 
-    public CameraTunnelService(IHttpClientFactory httpClientFactory)
+    public CameraTunnelService()
     {
-        _httpClientFactory = httpClientFactory;
+        // IHttpClientFactory wird für reine WebSockets nicht mehr zwingend benötigt, 
+        // es sei denn, Sie nutzen sie noch für Snapshots.
     }
 
     public void Subscribe(string ip, Action<string> frameHandler)
@@ -26,7 +26,7 @@ public class CameraTunnelService : IDisposable
         OnFrameReceived += frameHandler;
         _subscriberCount++;
 
-        // Starte den Stream nur, wenn er noch nicht läuft oder die IP gewechselt hat
+        // Starte den WebSocket-Tunnel nur, wenn er noch nicht läuft oder die IP gewechselt hat
         if (!_isStreaming || _activeIp != ip)
         {
             StartTunnel(ip);
@@ -38,7 +38,7 @@ public class CameraTunnelService : IDisposable
         OnFrameReceived -= frameHandler;
         _subscriberCount--;
 
-        // Wenn keiner mehr zuschaut, Verbindung zum Drucker trennen
+        // Wenn keiner mehr zuschaut, Verbindung schließen
         if (_subscriberCount <= 0)
         {
             StopTunnel();
@@ -51,118 +51,131 @@ public class CameraTunnelService : IDisposable
         _activeIp = ip;
         _isStreaming = true;
         _cts = new CancellationTokenSource();
-        _ = Task.Run(() => RunMjpegDecoderAsync(ip, _cts.Token));
-        Debug.WriteLine($"[CAMERA] Shared Stream gestartet für: {ip}");
+
+        // Starte den asynchronen Listener
+        _ = Task.Run(() => RunWebSocketReceiverAsync(ip, _cts.Token));
+        Debug.WriteLine($"[CAMERA] WebSocket Stream gestartet für: ws://{ip}:8080");
     }
 
-    private async Task RunMjpegDecoderAsync(string ip, CancellationToken ct)
+    private async Task RunWebSocketReceiverAsync(string ip, CancellationToken ct)
     {
         try
         {
-            var client = _httpClientFactory.CreateClient();
-            using var response = await client.GetAsync($"http://{ip}:8080/stream", HttpCompletionOption.ResponseHeadersRead, ct);
-            using var stream = await response.Content.ReadAsStreamAsync(ct);
+            _webSocket = new ClientWebSocket();
+            // Verbindung zum Python-Server herstellen
+            Uri serverUri = new Uri($"ws://{ip}:8080");
 
-            var buffer = new byte[65536];
-            var imageBuffer = new List<byte>();
-            int read;
+            await _webSocket.ConnectAsync(serverUri, ct);
 
-            while ((read = await stream.ReadAsync(buffer, 0, buffer.Length, ct)) > 0 && !ct.IsCancellationRequested)
+            // 256KB Puffer reicht für ein MJPEG Frame locker aus
+            var buffer = new byte[1024 * 256];
+
+            while (_webSocket.State == WebSocketState.Open && !ct.IsCancellationRequested)
             {
-                for (int i = 0; i < read; i++)
+                using var ms = new MemoryStream();
+                WebSocketReceiveResult result;
+
+                // Empfange Daten, bis eine vollständige Nachricht (ein Bild) da ist
+                do
                 {
-                    imageBuffer.Add(buffer[i]);
+                    result = await _webSocket.ReceiveAsync(new ArraySegment<byte>(buffer), ct);
 
-                    if (imageBuffer.Count > 2 && imageBuffer[imageBuffer.Count - 2] == 0xFF && imageBuffer[imageBuffer.Count - 1] == 0xD9)
-                    {
-                        int startIndex = -1;
-                        for (int j = imageBuffer.Count - 2; j >= 0; j--)
-                        {
-                            if (imageBuffer[j] == 0xFF && imageBuffer[j + 1] == 0xD8) { startIndex = j; break; }
-                        }
+                    if (result.MessageType == WebSocketMessageType.Close)
+                        break;
 
-                        if (startIndex != -1)
-                        {
-                            var frame = imageBuffer.Skip(startIndex).ToArray();
-                            var base64 = $"data:image/jpeg;base64,{Convert.ToBase64String(frame)}";
+                    ms.Write(buffer, 0, result.Count);
+                }
+                while (!result.EndOfMessage);
 
-                            // Sende das Bild an ALLE Abonnenten gleichzeitig
-                            OnFrameReceived?.Invoke(base64);
-                        }
-                        imageBuffer.Clear();
-                    }
+                if (ms.Length > 0 && !ct.IsCancellationRequested)
+                {
+                    // Das Bild liegt nun komplett im MemoryStream
+                    var frameBytes = ms.ToArray();
+                    var base64 = $"data:image/jpeg;base64,{Convert.ToBase64String(frameBytes)}";
+
+                    // Sende das Bild an alle Blazor-Abonnenten
+                    OnFrameReceived?.Invoke(base64);
                 }
             }
         }
-        catch (Exception ex) { Debug.WriteLine($"[CAMERA] Stream Error: {ex.Message}"); }
-        finally { _isStreaming = false; }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[CAMERA] WebSocket Fehler: {ex.Message}");
+        }
+        finally
+        {
+            _isStreaming = false;
+            Debug.WriteLine("[CAMERA] WebSocket Verbindung beendet.");
+        }
     }
 
     public void StopTunnel()
     {
         _cts?.Cancel();
-        _cts?.Dispose();
-        _cts = null;
+        _webSocket?.Dispose();
+        _webSocket = null;
         _isStreaming = false;
-        Debug.WriteLine("[CAMERA] Shared Stream gestoppt.");
     }
 
-    public void Dispose() => StopTunnel();
-
-
+    /// <summary>
+    /// Snapshot-Funktion via WebSocket (nimmt einfach das nächste eintreffende Bild)
+    /// </summary>
     public async Task<string?> GetSnapshotAsync(string ip)
     {
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3)); // 3 Sek Sicherheits-Timeout
+        using var tempCts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        using var tempWs = new ClientWebSocket();
+
         try
         {
-            var client = _httpClientFactory.CreateClient();
-            // Wir nutzen ResponseHeadersRead, um nicht auf das (nie kommende) Ende zu warten
-            using var response = await client.GetAsync($"http://{ip}:8080/stream", HttpCompletionOption.ResponseHeadersRead, cts.Token);
-            using var stream = await response.Content.ReadAsStreamAsync(cts.Token);
+            await tempWs.ConnectAsync(new Uri($"ws://{ip}:8080"), tempCts.Token);
+            var buffer = new byte[1024 * 512]; // Größerer Puffer
 
-            var imageBuffer = new List<byte>();
-            var readBuffer = new byte[4096];
-            int bytesRead;
+            // 1. Wir warten kurz, bis der Stream stabil ist
+            await Task.Delay(200, tempCts.Token);
 
-            // Wir lesen den Stream Stück für Stück, bis wir EINEN Frame haben
-            while ((bytesRead = await stream.ReadAsync(readBuffer, 0, readBuffer.Length, cts.Token)) > 0)
+            // 2. Wir versuchen, ein komplettes Bild zu lesen
+            using var ms = new MemoryStream();
+            WebSocketReceiveResult result;
+            do
             {
-                for (int i = 0; i < bytesRead; i++)
+                result = await tempWs.ReceiveAsync(new ArraySegment<byte>(buffer), tempCts.Token);
+                ms.Write(buffer, 0, result.Count);
+            } while (!result.EndOfMessage && ms.Length < 1024 * 1024); // Max 1MB
+
+            byte[] rawData = ms.ToArray();
+
+            // 3. WICHTIGSTER TEIL: JPEG-Start finden (FF D8)
+            // Wir suchen die erste Stelle im Array, wo das JPEG beginnt
+            int startPos = -1;
+            for (int i = 0; i < rawData.Length - 1; i++)
+            {
+                if (rawData[i] == 0xFF && rawData[i + 1] == 0xD8)
                 {
-                    imageBuffer.Add(readBuffer[i]);
-
-                    // Suchen nach dem Ende eines JPEG-Frames (FF D9)
-                    if (imageBuffer.Count > 2 && imageBuffer[^2] == 0xFF && imageBuffer[^1] == 0xD9)
-                    {
-                        // Jetzt suchen wir den Anfang dieses Frames (FF D8) von hinten
-                        int startIndex = -1;
-                        for (int j = imageBuffer.Count - 2; j >= 0; j--)
-                        {
-                            if (imageBuffer[j] == 0xFF && imageBuffer[j + 1] == 0xD8)
-                            {
-                                startIndex = j;
-                                break;
-                            }
-                        }
-
-                        if (startIndex != -1)
-                        {
-                            var frame = imageBuffer.Skip(startIndex).ToArray();
-                            // Frame gefunden! Wir beenden die Methode und damit auch den Stream (durch 'using')
-                            return $"data:image/jpeg;base64,{Convert.ToBase64String(frame)}";
-                        }
-                    }
+                    startPos = i;
+                    break;
                 }
-
-                // Sicherheit: Falls der Puffer zu groß wird (kein JPEG gefunden), abbrechen
-                if (imageBuffer.Count > 2 * 1024 * 1024) break;
             }
+
+            if (startPos != -1)
+            {
+                // Alles vor dem JPEG-Start wegschmeißen
+                string base64 = Convert.ToBase64String(rawData, startPos, rawData.Length - startPos);
+                return $"data:image/jpeg;base64,{base64}";
+            }
+
+            Debug.WriteLine($"[SNAPSHOT] Kein JPEG Header in {rawData.Length} Bytes gefunden.");
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[SNAPSHOT] Fehler für {ip}: {ex.Message}");
+            Debug.WriteLine($"[SNAPSHOT] Error: {ex.Message}");
         }
-
+        finally
+        {
+            if (tempWs.State == WebSocketState.Open)
+                await tempWs.CloseAsync(WebSocketCloseStatus.NormalClosure, "Done", CancellationToken.None);
+        }
         return null;
     }
+
+    public void Dispose() => StopTunnel();
 }

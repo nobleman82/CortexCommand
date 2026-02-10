@@ -1,7 +1,7 @@
 @page "/"
 @using CortexCommand.Core.Services
+@using System.Diagnostics
 @inject DatabaseService<MachineConfig> DbService
-@inject CortexGRBLService GrblService
 @inject CameraTunnelService CameraService
 @inject NavigationManager Nav
 @implements IDisposable
@@ -21,7 +21,7 @@
     <div class="widget-grid">
         @foreach (var machine in Machines)
         {
-            <div class="machine-widget @(IsActive(machine) ? "active-border" : "")">
+            <div class="machine-widget @(machine.IsOnline ? "active-border" : "")">
                 <div class="widget-header">
                     <div class="machine-info">
                         <span class="machine-name">@machine.Name</span>
@@ -34,9 +34,14 @@
                 </div>
 
                 <div class="widget-visual" @onclick="() => NavigateToControl(machine)">
-                    @if (machine.IsOnline && Snapshots.TryGetValue(machine.Id, out var imgSource))
+                    @if (machine.IsOnline && Snapshots.TryGetValue(machine.Id, out var imgSource) && !string.IsNullOrEmpty(imgSource))
                     {
-                        <img src="@imgSource" class="camera-snapshot" alt="Feed @machine.Name" />
+                        <img @key="imgSource"
+                             src="@imgSource"
+                             class="camera-snapshot"
+                             alt="Feed @machine.Name"
+                             style="display: block; width: 100%; height: 100%; object-fit: contain; background: #000;" />
+
                         <div class="visual-overlay">
                             <i class="bi bi-zoom-in"></i>
                             <span>LIVE STEUERUNG</span>
@@ -45,15 +50,15 @@
                     else
                     {
                         <div class="preview-placeholder">
-                            @if (machine.MachineType == "CNC")
+                            @if (!machine.IsOnline)
                             {
-                                <i class="bi bi-box-seam"></i>
-                                <span>G-CODE VORSCHAU</span>
+                                <i class="bi bi-camera-video-off"></i>
+                                <span>MASCHINE OFFLINE</span>
                             }
                             else
                             {
-                                <i class="bi bi-camera-video-off"></i>
-                                <span>@(machine.IsOnline ? "SUCHE STREAM..." : "KAMERA OFFLINE")</span>
+                                <i class="bi bi-arrow-repeat spin"></i>
+                                <span>LADE SNAPSHOT...</span>
                             }
                         </div>
                     }
@@ -61,22 +66,19 @@
 
                 <div class="widget-footer">
                     <div class="mini-dro">
-                        @if (IsActive(machine))
+                        @* Statusanzeige nur wenn Online *@
+                        @if (machine.IsOnline)
                         {
-                            <div class="dro-item"><span>X</span>@CurrentStatus.WPos.X.ToString("F2")</div>
-                            <div class="dro-item"><span>Y</span>@CurrentStatus.WPos.Y.ToString("F2")</div>
-                            <div class="dro-item"><span>Z</span>@CurrentStatus.WPos.Z.ToString("F2")</div>
+                            <span>Verbindung stabil</span>
                         }
                         else
                         {
-                            <div class="dro-item disabled">X --.---</div>
-                            <div class="dro-item disabled">Y --.---</div>
-                            <div class="dro-item disabled">Z --.---</div>
+                            <span class="text-muted">Warte auf Verbindung...</span>
                         }
                     </div>
 
                     <div class="widget-actions">
-                        <button class="btn-connect" @onclick="() => NavigateToControl(machine)">
+                        <button class="btn-connect" @onclick="() => NavigateToControl(machine)" disabled="@(!machine.IsOnline)">
                             <i class="bi bi-plug"></i> STEUERN
                         </button>
                     </div>
@@ -89,66 +91,128 @@
 @code {
     private List<MachineConfig> Machines = new();
     private Dictionary<Guid, string> Snapshots = new();
-    private GrblStatus CurrentStatus = new();
-    private string ActiveMachineIp = "";
+
+    // Hält die Referenzen auf die Services, damit sie nicht vom GC gelöscht werden
+    private Dictionary<Guid, IDisposable> _activeServices = new();
+
     private System.Timers.Timer? _refreshTimer;
     private bool _isRefreshing = false;
+    private CancellationTokenSource _dashboardCts = new();
 
     protected override async Task OnInitializedAsync()
     {
+        // 1. Alle Maschinen aus der DB laden
         Machines = await DbService.GetAllAsync();
-        GrblService.OnStatusUpdated += HandleStatusUpdate;
 
-        // Timer auf 20 Sekunden gestellt, um den Drucker nicht zu stressen
-        _refreshTimer = new System.Timers.Timer(20000);
+        // 2. Jede Maschine einzeln initialisieren und verbinden
+        foreach (var m in Machines)
+        {
+            _ = InitializeMachineConnection(m);
+        }
+
+        // 3. Snapshot Timer starten (alle 10 Sek)
+        _refreshTimer = new System.Timers.Timer(10000);
         _refreshTimer.Elapsed += async (s, e) => await RefreshSnapshots();
         _refreshTimer.AutoReset = true;
-        _refreshTimer.Enabled = true;
+        _refreshTimer.Start();
 
-        // Erster Snapshot sofort beim Laden
         _ = RefreshSnapshots();
+    }
+
+    private async Task InitializeMachineConnection(MachineConfig m)
+    {
+        try
+        {
+            if (m.MachineType == "3D-PRINTER" || m.MachineType == "3D-Printer")
+            {
+                var moonService = new MoonrakerService(m.IpAddress);
+                _activeServices[m.Id] = moonService;
+
+                // Event abonnieren: Wenn Service verbindet, UI Flag setzen
+                moonService.OnConnectionStateChanged += (connected) =>
+                {
+                    m.IsOnline = connected;
+                    InvokeAsync(StateHasChanged);
+                };
+
+                await moonService.ConnectAsync();
+            }
+            else // CNC / GRBL
+            {
+                var grblService = new CortexGRBLService();
+                _activeServices[m.Id] = grblService;
+
+                grblService.OnConnectionChanged += (connected) =>
+                {
+                    m.IsOnline = connected;
+                    InvokeAsync(StateHasChanged);
+                };
+
+                // Nutzt die in GRBLService implementierte ConnectAsync(ip, port)
+                await grblService.ConnectAsync(m.IpAddress, m.Port);
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Fehler beim Initialisieren von {m.Name}: {ex.Message}");
+            m.IsOnline = false;
+            await InvokeAsync(StateHasChanged);
+        }
     }
 
     private async Task RefreshSnapshots()
     {
-        if (_isRefreshing) return;
+        if (_isRefreshing || _dashboardCts.IsCancellationRequested) return;
 
-        _isRefreshing = true;
-        await InvokeAsync(StateHasChanged);
-
-        foreach (var m in Machines.Where(x => x.IsOnline))
+        try
         {
-            var img = await CameraService.GetSnapshotAsync(m.IpAddress);
-            if (!string.IsNullOrEmpty(img))
+            _isRefreshing = true;
+            await InvokeAsync(StateHasChanged);
+
+            var tasks = Machines.Where(m => m.IsOnline).Select(async m =>
             {
-                Snapshots[m.Id] = img;
-            }
+                var img = await CameraService.GetSnapshotAsync(m.IpAddress);
+                if (!string.IsNullOrEmpty(img))
+                {
+                    Snapshots[m.Id] = img;
+                }
+            });
+
+            await Task.WhenAll(tasks);
         }
-
-        _isRefreshing = false;
-        await InvokeAsync(StateHasChanged);
-    }
-
-    private void HandleStatusUpdate(GrblStatus status)
-    {
-        InvokeAsync(() =>
+        catch (Exception ex)
         {
-            CurrentStatus = status;
-            StateHasChanged();
-        });
+            Debug.WriteLine($"[DASHBOARD] Refresh failed: {ex.Message}");
+        }
+        finally
+        {
+            _isRefreshing = false;
+            if (!_dashboardCts.IsCancellationRequested)
+                await InvokeAsync(StateHasChanged);
+        }
     }
 
     private void NavigateToControl(MachineConfig m)
     {
-        Nav.NavigateTo($"/printer-control/{m.Id}");
+        Nav.NavigateTo($"/control/{m.Id}");
     }
-
-    private bool IsActive(MachineConfig m) => GrblService.IsConnected && m.IpAddress == ActiveMachineIp;
 
     public void Dispose()
     {
-        GrblService.OnStatusUpdated -= HandleStatusUpdate;
-        _refreshTimer?.Stop();
-        _refreshTimer?.Dispose();
+        _dashboardCts.Cancel();
+        _dashboardCts.Dispose();
+
+        if (_refreshTimer != null)
+        {
+            _refreshTimer.Stop();
+            _refreshTimer.Dispose();
+        }
+
+        // Alle aktiven WebSockets schließen
+        foreach (var service in _activeServices.Values)
+        {
+            service.Dispose();
+        }
+        _activeServices.Clear();
     }
 }
